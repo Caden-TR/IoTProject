@@ -71,7 +71,7 @@ const jingle=a=>a.forEach((f,i)=>beep(f,.14,i*.13));
 function buzz(){try{if(cfg.rumble&&cfg.pad&&padRef&&padRef.vibrationActuator)padRef.vibrationActuator.playEffect("dual-rumble",{duration:200,strongMagnitude:.7,weakMagnitude:.3}).catch(()=>{})}catch(e){}}
 
 // sound effects and music need the audio woken up by a click, key press or controller button
-function unlock(){try{ctx()}catch(e){}startMusic()}
+function unlock(){try{ctx()}catch(e){}unmute()}
 
 // ================= BACKGROUND SOUNDTRACK (playlist) =================
 // TO ADD A SONG: put the .mp3 in the same folder as index.html (or in a "Soundtrack" folder)
@@ -110,14 +110,13 @@ function updateTitle(){
 }
 
 // shows a prompt while the browser is blocking sound: a small hint in the player plus a full-screen cover.
-// The cover goes away on the first click, or as soon as the music starts playing.
+// The cover goes away as soon as the sound is really on (the first click, tap, key press or controller button).
 let gate=null;
 function hint(on){
  blocked=on;const el=$("cs-hint");if(el)el.hidden=!on;
  if(on&&!gate){
   gate=h("div",{id:"cs-gate",textContent:"▶ CLICK OR PRESS ANY KEY TO START"});
   gate.style.cssText="position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.85);color:#ffe600;font-size:1.2em;text-align:center;padding:20px;cursor:pointer";
-  gate.addEventListener("click",()=>hint(false));
   document.body.append(gate);
  }
  if(gate)gate.style.display=on?"flex":"none";
@@ -135,10 +134,26 @@ function loadSong(){
  if(PLAYLIST.length>1)pre.src=PLAYLIST[plOrder[(pos+1)%plOrder.length]].file;
  updateTitle();
 }
+// plays the music. If the browser blocks sound, start it silently instead (always allowed)
+// and show the click-to-start cover; the first click then just unmutes, so there's no loading delay
 function playNow(){
  music.volume=cfg.musicVol;
  const p=music.play();
- if(p&&p.catch)p.catch(e=>{if(e&&e.name==="NotAllowedError")hint(true)});   // browser wants a click first
+ if(p&&p.catch)p.catch(e=>{if(e&&e.name==="NotAllowedError")muteStart()});
+}
+function muteStart(){
+ hint(true);
+ if(music.muted&&!music.paused)return;
+ music.muted=true;
+ const p=music.play();if(p&&p.catch)p.catch(()=>{});
+}
+// runs on a real click, tap, key press or controller button: turns the sound on
+function unmute(){
+ if(!cfg.music)return;
+ music.volume=cfg.musicVol;
+ music.muted=false;
+ const p=music.play();
+ if(p&&p.then)p.then(()=>{hint(false);stopGestureWatch()}).catch(()=>{music.muted=true;muteStart()});
 }
 function goSong(d){   // d = 1 for next, -1 for previous
  pos+=d;
@@ -155,9 +170,10 @@ function pickSong(i){   // jump straight to a song from the dropdown
 
 music.addEventListener("ended",()=>{failed=0;goSong(1)});   // song finished: play the next one
 music.addEventListener("playing",()=>{
- failed=0;stopGestureWatch();hint(false);
  const t=$("cs-mt"),o=t&&t.options[plOrder[pos]];
  if(o)o.textContent=PLAYLIST[plOrder[pos]].title;
+ if(music.muted)return;   // silent start: keep the cover and the click listeners until the sound is really on
+ failed=0;stopGestureWatch();hint(false);
 });
 // a missing or broken file: try the other likely locations, then mark it in the menu and skip to the next song
 music.addEventListener("error",()=>{
@@ -178,20 +194,22 @@ music.addEventListener("error",()=>{
  if(PLAYLIST.length>1&&failed<PLAYLIST.length)goSong(1);
 });
 
+// safe to call at any time (no click needed): starts, or stops, the music to match the Music setting
 function startMusic(){
  music.volume=cfg.musicVol;
- if(!cfg.music){music.pause();hint(false);return}
+ if(!cfg.music){music.pause();music.muted=false;hint(false);return}
  if(music.paused)playNow();
 }
 
-// Browsers only allow sound after the player does something. So: try straight away,
-// and if the browser says no, start on the very first click, tap, key press or controller button.
+// Browsers only allow sound after the player does something. So the music is started as early as possible
+// (silently if needed), and the first click, tap, key press or controller button turns the sound on.
 const GESTURES=["pointerdown","mousedown","pointerup","touchstart","touchend","keydown","click"];
-function stopGestureWatch(){GESTURES.forEach(ev=>removeEventListener(ev,startMusic,true))}
-GESTURES.forEach(ev=>addEventListener(ev,startMusic,true));
-// if the browser paused the music while the tab was in the background, bring it back
+function stopGestureWatch(){GESTURES.forEach(ev=>removeEventListener(ev,unmute,true))}
+GESTURES.forEach(ev=>addEventListener(ev,unmute,true));
+// retry whenever the page could have been blocked or paused: tab comes back, page fully loaded, back/forward cache
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)startMusic()});
-addEventListener("load",startMusic);   // one more try once the whole page has loaded
+addEventListener("load",startMusic);
+addEventListener("pageshow",startMusic);
 
 // song name + media keys in the operating system's media controls
 if("mediaSession" in navigator){
