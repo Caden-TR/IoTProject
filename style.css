@@ -1,4 +1,4 @@
-/* Neon Arcade palette - change the variables in :root to re-colour the whole site */
+/* Neon Arcade palette (default) - change the variables in :root to re-colour the whole site */
 :root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
 --bg:#0b0221;--bgi:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px),radial-gradient(ellipse at top,#2a0f6b,#0b0221 70%);--panel:#170a3d;--ink:#f4f0ff;--a:#22f0ff;--b:#ff2ec4;--c:#ffe600;--good:#39ff88;--bad:#ff4d5e;--btn:#2b1270;--input:#000;--onb:#fff;--onc:#000;--ong:#000;--f:"Press Start 2P","Courier New",monospace;--fs:11px;--bw:4px;--r:0;--glow:0 0 22px rgba(34,240,255,.45);--tsh:3px 3px 0 #ff2ec4;--cols:1fr;--pre:""}
 *{box-sizing:inherit}
@@ -40,9 +40,6 @@ tr.me td{color:var(--c)}
 @media (max-width:520px){.ans{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
 
-/* Easter egg look (name V) */
-:root[data-egg]{--a:#fcee0a;--b:#00f0ff;--c:#ff003c;--glow:0 0 22px rgba(252,238,10,.5);--tsh:3px 3px 0 #ff003c}
-
 /* ---------- Logo, lives, review, animations ---------- */
 .logo{text-align:center;font-size:3em;line-height:1;margin-top:6px;filter:drop-shadow(0 0 12px var(--a))}
 #lv{color:var(--bad)}
@@ -59,3 +56,24 @@ tr.me td{color:var(--c)}
 .ans button.pop{animation:pop .25s}
 #game.shake{animation:shake .4s}
 @media (prefers-reduced-motion:reduce){.ans button.pop,#game.shake{animation:none}}
+
+/* ---------- COLOUR THEMES (chosen in Settings) ---------- */
+:root[data-theme="sunset"]{
+--bg:#1a0a14;--bgi:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px),radial-gradient(ellipse at top,#6a2142,#1a0a14 70%);--panel:#2a1020;--ink:#fff1e6;--a:#ff9a3c;--b:#ff4d6d;--c:#ffd166;--good:#7bed9f;--bad:#ff5e5e;--btn:#4a1a2e;--input:#120610;--onb:#fff;--onc:#000;--ong:#000;--glow:0 0 22px rgba(255,120,60,.45);--tsh:3px 3px 0 #ff4d6d}
+:root[data-theme="ocean"]{
+--bg:#021a2b;--bgi:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px),radial-gradient(ellipse at top,#0b5d8a,#021a2b 70%);--panel:#06304a;--ink:#e6f7ff;--a:#4dd0ff;--b:#1fa2ff;--c:#ffe27a;--good:#5df2c0;--bad:#ff6b6b;--btn:#0a4a6e;--input:#01121d;--onb:#fff;--onc:#000;--ong:#000;--glow:0 0 22px rgba(77,208,255,.45);--tsh:3px 3px 0 #1fa2ff}
+:root[data-theme="forest"]{
+--bg:#07140b;--bgi:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px),radial-gradient(ellipse at top,#1d5a30,#07140b 70%);--panel:#0f2a17;--ink:#eaf7e6;--a:#8be28b;--b:#c8a24a;--c:#f2e86d;--good:#5cff8a;--bad:#ff6b4a;--btn:#1b4a28;--input:#040c06;--onb:#000;--onc:#000;--ong:#000;--glow:0 0 22px rgba(139,226,139,.4);--tsh:3px 3px 0 #c8a24a}
+:root[data-theme="candy"]{
+color-scheme:light;
+--bg:#fff0f8;--bgi:radial-gradient(ellipse at top,#ffd6ec,#fff0f8 70%);--panel:#ffffff;--ink:#3a1a4a;--a:#d6338a;--b:#7a5cff;--c:#c26a00;--good:#17a862;--bad:#e63950;--btn:#ffd6ec;--input:#ffffff;--onb:#fff;--onc:#fff;--ong:#fff;--glow:0 4px 18px rgba(214,51,138,.3);--tsh:3px 3px 0 #7a5cff}
+:root[data-theme="retro"]{
+--bg:#000;--bgi:repeating-linear-gradient(0deg,rgba(51,255,51,.06) 0 2px,transparent 2px 4px);--panel:#021a02;--ink:#33ff33;--a:#33ff33;--b:#1fb81f;--c:#b6ff5c;--good:#33ff33;--bad:#ff3333;--btn:#053505;--input:#000;--onb:#000;--onc:#000;--ong:#000;--glow:0 0 18px rgba(51,255,51,.4);--tsh:3px 3px 0 #0a5a0a}
+:root[data-theme="light"]{
+color-scheme:light;
+--bg:#f4f6fb;--bgi:none;--panel:#ffffff;--ink:#1b2240;--a:#2563eb;--b:#7c3aed;--c:#b45309;--good:#15803d;--bad:#dc2626;--btn:#e8ecfa;--input:#ffffff;--onb:#fff;--onc:#fff;--ong:#fff;--glow:0 2px 12px rgba(0,0,0,.15);--tsh:2px 2px 0 #c4b5fd}
+:root[data-theme="contrast"]{
+--bg:#000;--bgi:none;--panel:#000;--ink:#fff;--a:#fff;--b:#ffff00;--c:#ffff00;--good:#00ff00;--bad:#ff4040;--btn:#000;--input:#000;--onb:#000;--onc:#000;--ong:#000;--glow:none;--tsh:none;--bw:5px}
+
+/* Easter egg look (name V) - keep this LAST so it overrides any theme */
+:root[data-egg]{--a:#fcee0a;--b:#00f0ff;--c:#ff003c;--glow:0 0 22px rgba(252,238,10,.5);--tsh:3px 3px 0 #ff003c}
