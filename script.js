@@ -1,9 +1,9 @@
-// ... your BANK stays here, above this line ...
 const LEVELS={junior:"AGES 8-11",mid:"AGES 12-14",senior:"AGES 15-18"};
 const SHORT={junior:"8-11",mid:"12-14",senior:"15-18"};
 let ROUND=10,TIME=15;   // set from Settings when a game starts
 const $=id=>document.getElementById(id);
 let level="junior",name="",qs=[],idx=0,score=0,streak=0,left=TIME,timer=null,locked=false,db=null,myLast=null,paused=false;
+let lives=3,maxLives=3,missed=[];   // lives for the current game, and the questions answered wrongly
 
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function show(id){["start","game","end"].forEach(s=>$(s).classList.toggle("hide",s!==id))}
@@ -22,6 +22,7 @@ const DEF={
  rumble:true,
  time:15,
  round:10,
+ lives:3,
  delay:1700
 };
 let cfg=Object.assign({},DEF);
@@ -264,6 +265,7 @@ const pn=h("div",{id:"cs-pn",role:"dialog","aria-modal":"true","aria-label":"Set
   sec("🕹 GAMEPLAY (next game)"),
   sel("Seconds per question","time",[[10,"10"],[15,"15"],[20,"20"],[30,"30"]]),
   sel("Questions per round","round",[[5,"5"],[8,"8"],[10,"10"],[12,"12"]]),
+  sel("Lives per game","lives",[[1,"1"],[3,"3"],[5,"5"],[10,"10"]]),
   sel("Pause between questions","delay",[[1200,"SHORT"],[1700,"NORMAL"],[3000,"LONG"]]),
   sec("🗑 DATA"),
   confirmBtn("RESET MY SCORES",()=>{
@@ -387,13 +389,17 @@ $("play").onclick=()=>{
  if(!name&&document.body.classList.contains("cs-padmode"))name="PLAYER";
  if(!name){$("smsg").textContent="TYPE YOUR NAME FIRST!";$("nm").focus();return}
  eggStart(name);
- $("smsg").textContent="";beep(523,.1);start();
+ $("smsg").textContent="";jingle([523,659,784]);start();   // start sound
 };
 $("again").onclick=()=>{eggStop();show("start")};
 
 // ================= GAME =================
 function seenGet(){try{return JSON.parse(localStorage.getItem("cyberquiz-seen-"+level)||"[]")}catch(e){return[]}}
 function seenSet(v){try{localStorage.setItem("cyberquiz-seen-"+level,JSON.stringify(v))}catch(e){}}
+function showLives(){
+ const n=Math.max(0,lives);
+ $("lv").textContent=maxLives<=5?"♥".repeat(n)+"♡".repeat(maxLives-n):"♥ x"+n;
+}
 function start(){
  clearInterval(timer);
  const pool=BANK[level];
@@ -403,13 +409,15 @@ function start(){
  let fresh=order.filter(i=>!seen.includes(i));
  if(fresh.length<ROUND){seen=[];fresh=order}
  const pick=fresh.slice(0,ROUND);seenSet(seen.concat(pick));
- qs=pick.map(i=>{const r=pool[i];return{q:r[0],c:r[1],opts:shuffle(r.slice(1))}});
+ // each row is [question, correct, wrong, wrong, wrong, explanation]
+ qs=pick.map(i=>{const r=pool[i];return{q:r[0],c:r[1],opts:shuffle(r.slice(1,5)),e:r[5]||""}});
+ maxLives=lives=cfg.lives;missed=[];
  idx=0;score=0;streak=0;myLast=null;show("game");next();
 }
 function next(){
- if(idx>=qs.length)return finish();
+ if(idx>=qs.length)return finish(false);
  const x=qs[idx];locked=false;left=TIME;
- $("qn").textContent="Q "+(idx+1)+"/"+qs.length;$("sc").textContent="SCORE "+score;
+ $("qn").textContent="Q "+(idx+1)+"/"+qs.length;$("sc").textContent="SCORE "+score;showLives();
  $("q").textContent=x.q;$("gmsg").textContent="";$("ans").replaceChildren();
  x.opts.forEach(o=>{const b=document.createElement("button");b.textContent=o;b.onclick=()=>answer(b,o);$("ans").appendChild(b)});
  tick();clearInterval(timer);
@@ -422,16 +430,40 @@ function answer(btn,val){
  if(locked)return;locked=true;clearInterval(timer);
  const x=qs[idx],ok=val===x.c;
  [...$("ans").children].forEach(b=>{b.disabled=true;if(b.textContent===x.c)b.classList.add("right")});
- if(btn&&!ok)btn.classList.add("wrong");
+ if(btn){btn.classList.add("pop");if(!ok)btn.classList.add("wrong")}
  if(ok){streak++;const pts=100+Math.round(Math.max(0,left)/TIME*50)+(streak-1)*10;score+=pts;
-  $("gmsg").textContent="CORRECT! +"+pts+(streak>1?"  ("+streak+" IN A ROW!)":"");beep(660,.1);beep(880,.14,.1)}
- else{streak=0;$("gmsg").textContent=val===null?"TIME UP!":"WRONG! THE ANSWER IS GREEN.";buzz();beep(160,.3)}
- $("sc").textContent="SCORE "+score;
- idx++;setTimeout(next,cfg.delay);
+  $("gmsg").textContent="CORRECT! +"+pts+(streak>1?"  ("+streak+" IN A ROW!)":"")+(x.e?"  "+x.e:"");beep(660,.1);beep(880,.14,.1)}
+ else{streak=0;lives--;missed.push({q:x.q,c:x.c,you:val,e:x.e});
+  $("gmsg").textContent=(val===null?"TIME UP! ":"WRONG! ")+(x.e||"THE ANSWER IS GREEN.");
+  buzz();beep(160,.3);
+  const g=$("game");g.classList.add("shake");setTimeout(()=>g.classList.remove("shake"),400)}
+ $("sc").textContent="SCORE "+score;showLives();
+ idx++;
+ if(lives<=0)setTimeout(()=>finish(idx<qs.length),cfg.delay);   // out of lives
+ else setTimeout(next,cfg.delay);
 }
-async function finish(){
+
+// end-of-quiz feedback on the questions answered wrongly
+function buildReview(){
+ const box=$("review");box.replaceChildren();
+ const t=document.createElement("h3");box.append(t);
+ if(!missed.length){t.textContent="★ PERFECT! NO MISTAKES ★";return}
+ t.textContent="REVIEW: "+missed.length+(missed.length===1?" QUESTION":" QUESTIONS")+" TO LEARN FROM";
+ missed.forEach(m=>{
+  const d=document.createElement("div");d.className="rv";
+  const add=(c,txt)=>{const p=document.createElement("p");p.className=c;p.textContent=txt;d.append(p)};
+  add("rq",m.q);
+  add("ry","✗ "+(m.you===null?"No answer (time up)":"You said: "+m.you));
+  add("rc","✓ Correct: "+m.c);
+  if(m.e)add("re","💡 "+m.e);
+  box.append(d);
+ });
+}
+async function finish(out){
  show("end");$("final").textContent=score;
- eggStop();
+ $("endh").textContent=out?"OUT OF LIVES!":"GAME OVER";
+ jingle(out?[392,330,262,196]:[523,659,784,1047]);   // game-over sound
+ eggStop();buildReview();
  $("emsg").textContent="SAVING SCORE...";
  const ok=await saveScore();
  $("emsg").textContent=ok==="db"?"SCORE SAVED TO LEADERBOARD!":ok==="local"?"SAVED ON THIS DEVICE ONLY":"COULD NOT SAVE SCORE";
