@@ -24,7 +24,8 @@ button:disabled{cursor:default}
 .bar i{display:block;height:100%;width:100%;background:var(--good);transition:width .25s linear}
 .q{font-size:1.15em;line-height:1.8;margin:0 0 18px}
 .ans{display:grid;grid-template-columns:var(--cols);gap:10px}
-.ans button::before{content:var(--pre)}
+.ans button:not(.right):not(.wrong)::before{content:attr(data-k);opacity:.7}
+body.cs-usepad .ans button:not(.right):not(.wrong)::before{content:attr(data-p)}
 .ans button.right{background:var(--good);color:var(--ong);border-color:var(--good)}
 .ans button.wrong{background:var(--bad);color:var(--ong);border-color:var(--bad)}
 .ans button.right::before{content:"✓ "}
@@ -57,6 +58,12 @@ tr.me td{color:var(--c)}
 .ans button.pop{animation:pop .25s}
 #game.shake{animation:shake .4s}
 @media (prefers-reduced-motion:reduce){.ans button.pop,#game.shake{animation:none}}
+
+/* ---------- Name row and control legends ---------- */
+.nmrow{display:flex;gap:8px;align-items:stretch}
+.nmrow input{flex:1;min-width:0}
+.kbbtn{text-align:center;padding:0 16px;font-size:1.5em;line-height:1}
+.legend{line-height:1.9;opacity:.9;color:var(--a)}
 
 /* ---------- Results stats and low-time warning ---------- */
 .stats{text-align:center;color:var(--a);font-size:.9em;margin:6px 0 10px;line-height:1.9;white-space:pre-line}
