@@ -4,6 +4,7 @@ let ROUND=10,TIME=15;   // set from Settings when a game starts
 const $=id=>document.getElementById(id);
 let level="junior",name="",qs=[],idx=0,score=0,streak=0,left=TIME,timer=null,locked=false,db=null,myLast=null,paused=false;
 let lives=3,maxLives=3,missed=[];   // lives for the current game, and the questions answered wrongly
+let right=0,bestStreak=0,lastSec=-1;   // results stats and low-time warning
 
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function show(id){["start","game","end"].forEach(s=>$(s).classList.toggle("hide",s!==id))}
@@ -55,15 +56,23 @@ function buzz(){try{if(cfg.rumble&&cfg.pad&&padRef&&padRef.vibrationActuator)pad
 function unlock(){try{ctx()}catch(e){}startMusic()}
 
 // ================= BACKGROUND SOUNDTRACK (playlist) =================
-// Add as many songs as you like. "title" is what the player sees, "file" is the path.
-// Songs play in order, then loop back to the first. Music is never restarted by the quiz.
-const PLAYLIST=[
- {title:"Soviet Connection",file:"Soviet Connection.mp3"},
- {title:"Welcome to Los Santos",file:"Welcome-to-Los-Santos.mp3"}
+// TO ADD A SONG: put the .mp3 in the same folder as index.html (or in a "Soundtrack" folder)
+// and add one line below. A plain filename is enough, the title is worked out from the name
+// ("Cool-Song_Name.mp3" shows as "Cool Song Name").
+// If you want your own title, use {title:"My Title",file:"file.mp3"} instead.
+// Songs play one after another and loop back to the first when the last one ends.
+const SONGS=[
+ "Soviet Connection.mp3",
+ "Welcome-to-Los-Santos.mp3"
+ // "Your-Next-Song.mp3",
+ // {title:"Custom Title",file:"another-song.mp3"},
 ];
+const PLAYLIST=SONGS.map(s=>typeof s==="string"
+ ?{title:s.split("/").pop().replace(/\.[^.]+$/,"").replace(/[-_]+/g," ").trim(),file:s}
+ :s);
 const SHUFFLE_SONGS=false;   // set to true to play them in random order
 
-let plOrder=PLAYLIST.map((_,i)=>i),pos=0,failed=0;
+let plOrder=PLAYLIST.map((_,i)=>i),pos=0,failed=0,blocked=false;
 if(SHUFFLE_SONGS)plOrder=shuffle(plOrder);
 
 const music=new Audio();
@@ -82,6 +91,9 @@ function updateTitle(){
  }
 }
 
+// shows a small hint in the music player while the browser is blocking sound
+function hint(on){blocked=on;const el=$("cs-hint");if(el)el.hidden=!on}
+
 // paths tried in order for each song, in case the folder layout is slightly different
 function candidates(f){
  const base=f.split("/").pop();
@@ -94,22 +106,27 @@ function loadSong(){
  if(PLAYLIST.length>1)pre.src=PLAYLIST[plOrder[(pos+1)%plOrder.length]].file;
  updateTitle();
 }
+function playNow(){
+ music.volume=cfg.musicVol;
+ const p=music.play();
+ if(p&&p.catch)p.catch(e=>{if(e&&e.name==="NotAllowedError")hint(true)});   // browser wants a click first
+}
 function goSong(d){   // d = 1 for next, -1 for previous
  pos+=d;
  if(pos>=plOrder.length){pos=0;if(SHUFFLE_SONGS)plOrder=shuffle(plOrder)}
  if(pos<0)pos=plOrder.length-1;
  loadSong();
- if(cfg.music)music.play().catch(()=>{});
+ if(cfg.music)playNow();
 }
 function pickSong(i){   // jump straight to a song from the dropdown
  pos=Math.max(0,plOrder.indexOf(i));
  loadSong();cfg.music=true;commit();
- music.play().catch(()=>{});
+ playNow();
 }
 
 music.addEventListener("ended",()=>{failed=0;goSong(1)});   // song finished: play the next one
 music.addEventListener("playing",()=>{
- failed=0;stopGestureWatch();
+ failed=0;stopGestureWatch();hint(false);
  const t=$("cs-mt"),o=t&&t.options[plOrder[pos]];
  if(o)o.textContent=PLAYLIST[plOrder[pos]].title;
 });
@@ -119,7 +136,7 @@ music.addEventListener("error",()=>{
  tryN++;
  if(tryN<list.length){   // try the next possible location for this same song
   music.src=list[tryN];
-  if(cfg.music)music.play().catch(()=>{});
+  if(cfg.music)playNow();
   return;
  }
  const c=music.error?music.error.code:0;
@@ -133,17 +150,18 @@ music.addEventListener("error",()=>{
 
 function startMusic(){
  music.volume=cfg.musicVol;
- if(!cfg.music){music.pause();return}
- if(music.paused)music.play().catch(()=>{});
+ if(!cfg.music){music.pause();hint(false);return}
+ if(music.paused)playNow();
 }
 
 // Browsers only allow sound after the player does something. So: try straight away,
 // and if the browser says no, start on the very first click, tap, key press or controller button.
-const GESTURES=["pointerdown","keydown","touchstart","click"];
+const GESTURES=["pointerdown","mousedown","pointerup","touchstart","touchend","keydown","click"];
 function stopGestureWatch(){GESTURES.forEach(ev=>removeEventListener(ev,startMusic,true))}
 GESTURES.forEach(ev=>addEventListener(ev,startMusic,true));
 // if the browser paused the music while the tab was in the background, bring it back
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)startMusic()});
+addEventListener("load",startMusic);   // one more try once the whole page has loaded
 
 // song name + media keys in the operating system's media controls
 if("mediaSession" in navigator){
@@ -204,6 +222,8 @@ const STYLE=`
 #cs-mp .cs-btn{min-height:30px;min-width:30px;padding:2px 8px;font-size:1em;border-width:2px}
 #cs-mt{flex:1 1 210px;min-width:170px;max-width:320px;font:inherit;font-size:1.15em;background:var(--input,#000);color:var(--c,#ffe600);border:2px solid var(--b,#ff2ec4);border-radius:var(--r,0);padding:5px 6px;text-overflow:ellipsis}
 #cs-mv{width:70px;min-width:0;accent-color:var(--b,#ff2ec4)}
+#cs-hint{flex:1 1 100%;color:var(--c,#ffe600);font-size:.9em;line-height:1.5}
+#cs-hint[hidden]{display:none}
 #cs-ov{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.85);overflow:auto;padding:14px}
 #cs-ov[hidden]{display:none}
 #cs-pn{max-width:540px;margin:0 auto;background:var(--panel,#170a3d);border:var(--bw,4px) solid var(--a,#22f0ff);border-radius:var(--r,0);padding:16px;color:var(--ink,#f4f0ff);line-height:1.7}
@@ -236,11 +256,12 @@ function buildPlayer(){
  ttl.setAttribute("aria-label","Choose song");
  const vol=h("input",{id:"cs-mv",type:"range",min:0,max:1,step:.05,value:cfg.musicVol,title:"Music volume (+ / -)",oninput:()=>{cfg.musicVol=+vol.value;commit()}});
  vol.setAttribute("aria-label","Music volume");
+ const tip=h("span",{id:"cs-hint",textContent:"CLICK OR PRESS ANY KEY TO START THE MUSIC",hidden:true});
  rowsRefresh.push(()=>{play.textContent=cfg.music?"⏸":"▶";play.setAttribute("aria-label",cfg.music?"Pause music":"Play music");vol.value=cfg.musicVol});
  mp=h("div",{id:"cs-mp",role:"group","aria-label":"Music player"},
-  PLAYLIST.length>1?[prev,play,next]:[play],ttl,vol);
+  PLAYLIST.length>1?[prev,play,next]:[play],ttl,vol,tip);
  document.body.append(mp);
- updateTitle();
+ updateTitle();hint(blocked);
 }
 
 function buildSettings(){
@@ -382,15 +403,24 @@ function eggStop(){
  if(document.documentElement.dataset.egg){delete document.documentElement.dataset.egg;document.querySelector(".sub").textContent=subText}
 }
 
+// ================= REMEMBER LAST NAME AND LEVEL =================
+const NKEY="cyberquiz-name",VKEY="cyberquiz-level";
+try{
+ const n=localStorage.getItem(NKEY);if(n)$("nm").value=n;
+ const v=localStorage.getItem(VKEY);if(v&&LEVELS[v])level=v;
+}catch(e){}
+
 // ================= LEVEL BUTTONS =================
 Object.keys(LEVELS).forEach(k=>{const b=document.createElement("button");b.textContent=LEVELS[k];b.dataset.k=k;
- b.onclick=()=>{level=k;[...$("ages").children].forEach(c=>c.classList.toggle("on",c===b))};
+ b.onclick=()=>{level=k;[...$("ages").children].forEach(c=>c.classList.toggle("on",c===b));try{localStorage.setItem(VKEY,k)}catch(e){}};
  if(k===level)b.classList.add("on");$("ages").appendChild(b)});
 
+$("nm").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("play").click()}});   // Enter in the name box = PLAY
 $("play").onclick=()=>{
  name=$("nm").value.trim().toUpperCase();
  if(!name&&document.body.classList.contains("cs-padmode"))name="PLAYER";
  if(!name){$("smsg").textContent="TYPE YOUR NAME FIRST!";$("nm").focus();return}
+ try{if($("nm").value.trim())localStorage.setItem(NKEY,$("nm").value.trim())}catch(e){}
  eggStart(name);
  $("smsg").textContent="";jingle([523,659,784]);start();   // start sound
 };
@@ -414,12 +444,12 @@ function start(){
  const pick=fresh.slice(0,ROUND);seenSet(seen.concat(pick));
  // each row is [question, correct, wrong, wrong, wrong, explanation]
  qs=pick.map(i=>{const r=pool[i];return{q:r[0],c:r[1],opts:shuffle(r.slice(1,5)),e:r[5]||""}});
- maxLives=lives=cfg.lives;missed=[];
+ maxLives=lives=cfg.lives;missed=[];right=0;bestStreak=0;
  idx=0;score=0;streak=0;myLast=null;show("game");next();
 }
 function next(){
  if(idx>=qs.length)return finish(false);
- const x=qs[idx];locked=false;left=TIME;
+ const x=qs[idx];locked=false;left=TIME;lastSec=-1;
  $("qn").textContent="Q "+(idx+1)+"/"+qs.length;$("sc").textContent="SCORE "+score;showLives();
  $("q").textContent=x.q;$("gmsg").textContent="";$("ans").replaceChildren();
  x.opts.forEach(o=>{const b=document.createElement("button");b.textContent=o;b.onclick=()=>answer(b,o);$("ans").appendChild(b)});
@@ -427,14 +457,19 @@ function next(){
  timer=setInterval(()=>{if(paused||document.hidden)return;left-=0.25;tick();if(left<=0)answer(null,null)},250);
 }
 function tick(){
- $("tm").textContent="TIME "+Math.max(0,Math.ceil(left));$("fill").style.width=Math.max(0,left/TIME*100)+"%";
+ const sec=Math.max(0,Math.ceil(left)),low=sec>0&&sec<=5;
+ $("tm").textContent="TIME "+sec;$("fill").style.width=Math.max(0,left/TIME*100)+"%";
+ $("tm").classList.toggle("low",low);$("fill").classList.toggle("low",low);   // turns red in the last 5 seconds
+ if(low&&sec<=3&&sec!==lastSec&&!locked)beep(880,.05);                       // soft tick in the last 3
+ lastSec=sec;
 }
 function answer(btn,val){
  if(locked)return;locked=true;clearInterval(timer);
  const x=qs[idx],ok=val===x.c;
  [...$("ans").children].forEach(b=>{b.disabled=true;if(b.textContent===x.c)b.classList.add("right")});
  if(btn){btn.classList.add("pop");if(!ok)btn.classList.add("wrong")}
- if(ok){streak++;const pts=100+Math.round(Math.max(0,left)/TIME*50)+(streak-1)*10;score+=pts;
+ if(ok){streak++;right++;if(streak>bestStreak)bestStreak=streak;
+  const pts=100+Math.round(Math.max(0,left)/TIME*50)+(streak-1)*10;score+=pts;
   $("gmsg").textContent="CORRECT! +"+pts+(streak>1?"  ("+streak+" IN A ROW!)":"")+(x.e?"  "+x.e:"");beep(660,.1);beep(880,.14,.1)}
  else{streak=0;lives--;missed.push({q:x.q,c:x.c,you:val,e:x.e});
   $("gmsg").textContent=(val===null?"TIME UP! ":"WRONG! ")+(x.e||"THE ANSWER IS GREEN.");
@@ -465,6 +500,7 @@ function buildReview(){
 async function finish(out){
  show("end");$("final").textContent=score;
  $("endh").textContent=out?"OUT OF LIVES!":"GAME OVER";
+ $("stats").textContent="CORRECT "+right+" OF "+idx+"  ·  BEST STREAK "+bestStreak;
  jingle(out?[392,330,262,196]:[523,659,784,1047]);   // game-over sound
  eggStop();buildReview();
  $("emsg").textContent="SAVING SCORE...";
