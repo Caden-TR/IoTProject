@@ -7,7 +7,24 @@ let lives=3,maxLives=3,missed=[];   // lives for the current game, and the quest
 let right=0,bestStreak=0,lastSec=-1;   // results stats and low-time warning
 
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function show(id){["start","game","end"].forEach(s=>$(s).classList.toggle("hide",s!==id))}
+let lastIn="kbm",nextT=null,nextFn=null;   // last input device used, and the pending "next question" timer
+function show(id){["start","game","end"].forEach(s=>$(s).classList.toggle("hide",s!==id));updateLegend()}
+
+// ================= CONTROL LEGENDS (the hint line on each screen) =================
+// The hint switches between keyboard/mouse wording and controller wording depending on what was used last.
+function setIn(m){if(lastIn===m)return;lastIn=m;document.body.classList.toggle("cs-usepad",m==="pad");updateLegend()}
+function legendText(){
+ const pad=lastIn==="pad",g=!$("game").classList.contains("hide"),e=!$("end").classList.contains("hide");
+ if(pad){
+  if(g)return "A/B/X/Y = 1ST/2ND/3RD/4TH ANSWER · START = SKIP THE WAIT · SELECT = SETTINGS · LB/RB = SONG";
+  if(e)return "START OR B = PLAY AGAIN · SELECT = SETTINGS · LB/RB = SONG";
+  return "D-PAD = MOVE · A = PRESS · Y = TYPE YOUR NAME · START = PLAY · SELECT = SETTINGS · LB/RB = SONG";
+ }
+ if(g)return "CLICK OR KEYS 1-4 = ANSWER · SPACE OR TAP THE MESSAGE = SKIP THE WAIT · ESC = SETTINGS";
+ if(e)return "CLICK PLAY AGAIN, OR ARROWS THEN ENTER · ESC = SETTINGS";
+ return "TYPE YOUR NAME OR CLICK ⌨ FOR A POP-UP KEYBOARD · ENTER = PLAY · ESC = SETTINGS";
+}
+function updateLegend(){const t=legendText();document.querySelectorAll(".legend").forEach(el=>{el.textContent=t})}
 
 // remove accidental duplicate screens (keeps the first of each)
 ["start","game","end"].forEach(id=>document.querySelectorAll("#"+id).forEach((el,i)=>{if(i>0)el.remove()}));
@@ -176,7 +193,7 @@ startMusic();   // try to start the moment the game opens
 
 // ================= SETTINGS PANEL (built by script) =================
 const rowsRefresh=[];
-let gear=null,ov=null,padTag=null,mp=null;
+let gear=null,ov=null,padTag=null,mp=null,osk=null,padLast=null;
 function h(t,p,...k){
  const e=document.createElement(t);
  if(p)Object.keys(p).forEach(n=>{if(n==="role"||n.indexOf("aria-")===0)e.setAttribute(n,p[n]);else e[n]=p[n]});
@@ -207,6 +224,29 @@ function sel(label,key,opts){
  return h("div",{className:"cs-r"},h("span",{textContent:label}),s);
 }
 const sec=t=>h("h3",{textContent:t});
+// every control in one place: [what it does, keyboard, controller]
+const CONTROLS=[
+ ["Move between buttons","Arrow keys","D-pad or left stick"],
+ ["Press the highlighted button","Enter","A"],
+ ["Answer a question","1 2 3 4","A B X Y"],
+ ["Skip the wait after an answer","Space","Start"],
+ ["Start the game","Enter in the name box","Start"],
+ ["Type your name","Type in the box","Y (or A on the box) opens the pop-up keyboard"],
+ ["Pop-up keyboard: type / delete / space","Letters / Backspace / Space","A / B / Y"],
+ ["Pop-up keyboard: finish / cancel","Enter / Esc","Start / Select"],
+ ["Play again (results screen)","Arrows then Enter","Start or B"],
+ ["Open settings","Esc or S","Select"],
+ ["Close settings","Esc","B or Start or Select"],
+ ["Change a slider or list","Left / Right","D-pad left / right"],
+ ["Music on / off","M","(use the player)"],
+ ["Next / previous song","N / P","RB / LB"],
+ ["Music volume","+ / -","(use the slider)"]
+];
+function ctlTable(){
+ return h("table",{className:"cs-t"},
+  h("thead",null,h("tr",null,["WHAT","KEYBOARD","CONTROLLER"].map(x=>h("th",{textContent:x})))),
+  h("tbody",null,CONTROLS.map(r=>h("tr",null,r.map(x=>h("td",{textContent:x}))))));
+}
 function confirmBtn(label,action){
  const b=h("button",{className:"cs-btn",textContent:label});let sure=false,tm=null;
  b.onclick=()=>{
@@ -237,7 +277,21 @@ const STYLE=`
 .cs-btn:hover{background:var(--b,#ff2ec4);color:var(--onb,#fff)}
 .cs-btn.on{background:var(--c,#ffe600);color:var(--onc,#000);border-color:var(--c,#ffe600)}
 .cs-close{display:block;width:100%;margin-top:16px;background:var(--good,#39ff88);color:var(--ong,#000);border-color:var(--good,#39ff88);font-size:1.1em}
-.cs-btn:focus-visible,#cs-pn select:focus-visible,#cs-pn input:focus-visible,#cs-mt:focus-visible,#cs-mv:focus-visible,body.cs-padmode button:focus,body.cs-padmode select:focus,body.cs-padmode input:focus{outline:4px solid var(--c,#ffe600);outline-offset:3px}
+.osk-ok{background:var(--good,#39ff88);color:var(--ong,#000);border-color:var(--good,#39ff88)}
+.cs-t{font-size:.72em;line-height:1.6}
+.cs-t th{padding:4px}
+.cs-t td{padding:6px 4px;vertical-align:top}
+.cs-pt{color:var(--c,#ffe600);font-size:.8em}
+#cs-osk{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.9);overflow:auto;padding:14px;display:flex;align-items:center;justify-content:center}
+#cs-osk[hidden]{display:none}
+#osk-pn{width:100%;max-width:620px;background:var(--panel,#170a3d);border:var(--bw,4px) solid var(--a,#22f0ff);border-radius:var(--r,0);padding:16px;color:var(--ink,#f4f0ff)}
+#osk-pn h2{font-size:1.2em;color:var(--c,#ffe600);margin:0 0 10px;text-align:center}
+#osk-d{font-size:1.6em;min-height:1.9em;text-align:center;color:var(--good,#39ff88);background:var(--input,#000);border:3px solid var(--b,#ff2ec4);border-radius:var(--r,0);padding:8px;margin-bottom:12px;letter-spacing:.1em;overflow:hidden}
+.osk-r{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
+.osk-r .cs-btn{flex:1 1 0;min-width:0;padding:8px 0;font-size:1.1em;min-height:44px}
+.osk-r .osk-f{flex:2 1 0}
+#osk-l{font-size:.7em;line-height:1.9;margin:10px 0 0;text-align:center;color:var(--a,#22f0ff)}
+.cs-btn:focus-visible,#cs-pn select:focus-visible,#osk-pn button:focus,#cs-pn input:focus-visible,#cs-mt:focus-visible,#cs-mv:focus-visible,body.cs-padmode button:focus,body.cs-padmode select:focus,body.cs-padmode input:focus{outline:4px solid var(--c,#ffe600);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
 function openSettings(){
@@ -264,6 +318,46 @@ function buildPlayer(){
  updateTitle();hint(blocked);
 }
 
+// ================= POP-UP KEYBOARD (for typing the player name) =================
+let oskVal="",oskGo=false,oskDone=null,oskDisp=null,oskLegend=null;
+const OSK_ROWS=["1234567890","QWERTYUIOP","ASDFGHJKL","ZXCVBNM"];
+function oskOpen(){return !!osk&&!osk.hidden}
+function oskRender(){oskDisp.textContent=oskVal+"_"}
+function oskAdd(ch){if(oskVal.length>=10){beep(160,.08);return}oskVal+=ch;oskRender();beep(440,.04)}
+function oskDel(){if(oskVal){oskVal=oskVal.slice(0,-1);oskRender();beep(300,.05)}}
+function openOSK(thenPlay){
+ oskVal=$("nm").value.toUpperCase().slice(0,10);oskGo=!!thenPlay;
+ oskLegend.textContent=lastIn==="pad"
+  ?"D-PAD = MOVE · A = TYPE THE KEY · B = DELETE · Y = SPACE · START = DONE · SELECT = CANCEL"
+  :"CLICK OR TAP THE KEYS, OR TYPE ON YOUR KEYBOARD · BACKSPACE = DELETE · ENTER = DONE · ESC = CANCEL";
+ oskRender();osk.hidden=false;
+ osk.querySelectorAll(".osk-k")[10].focus();   // start on the Q key
+}
+function closeOSK(save){
+ if(!oskOpen())return;
+ osk.hidden=true;
+ const nm=oskVal.trim();
+ if(save){$("nm").value=nm;$("smsg").textContent=""}
+ const go=save&&oskGo&&nm;
+ if(save&&oskGo&&!nm)$("smsg").textContent="TYPE YOUR NAME FIRST!";
+ oskGo=false;
+ if(go){$("play").click();return}
+ (save&&nm?$("play"):$("kb")).focus();
+}
+function buildOSK(){
+ oskDisp=h("div",{id:"osk-d","aria-live":"polite"});
+ const fn=(label,cls,act)=>h("button",{type:"button",className:"cs-btn osk-f "+cls,textContent:label,onclick:act});
+ const rows=OSK_ROWS.map(r=>h("div",{className:"osk-r"},[...r].map(ch=>h("button",{type:"button",className:"cs-btn osk-k",textContent:ch,onclick:()=>oskAdd(ch)}))));
+ oskDone=fn("✔ DONE","osk-ok",()=>closeOSK(true));
+ rows.push(h("div",{className:"osk-r"},fn("SPACE","",()=>oskAdd(" ")),fn("⌫ DEL","",oskDel),fn("CLEAR","",()=>{oskVal="";oskRender()})));
+ rows.push(h("div",{className:"osk-r"},oskDone,fn("✖ CANCEL","",()=>closeOSK(false))));
+ oskLegend=h("p",{id:"osk-l"});
+ osk=h("div",{id:"cs-osk",hidden:true},
+  h("div",{id:"osk-pn",role:"dialog","aria-modal":"true","aria-label":"Pop-up keyboard"},
+   h("h2",{textContent:"ENTER YOUR NAME"}),oskDisp,rows,oskLegend));
+ document.body.append(osk);
+}
+
 function buildSettings(){
  document.head.append(h("style",{textContent:STYLE}));
  gear=h("button",{id:"cs-gear",className:"cs-btn",textContent:"⚙",title:"Settings (Esc)","aria-label":"Settings",onclick:openSettings});
@@ -283,9 +377,11 @@ const pn=h("div",{id:"cs-pn",role:"dialog","aria-modal":"true","aria-label":"Set
   tog("Keyboard controls","kbd"),
   tog("Controller controls","pad"),
   tog("Controller vibration","rumble"),
-  h("p",{textContent:"KEYBOARD: 1-4 answer · arrows move · Enter select · Esc or S settings · M mute · N/P next/previous song · +/- volume"}),
-  h("p",{textContent:"CONTROLLER: D-pad or stick move · A select · A/B/X/Y answer · Start play · Select settings · LB/RB change song"}),
-  h("p",{textContent:"MOUSE: click anything"}),
+  h("div",{className:"cs-r"},h("span",{textContent:"Controller test"}),padLast=h("span",{className:"cs-pt",textContent:"NONE FOUND - PRESS A BUTTON"})),
+  sec("📖 HOW TO PLAY"),
+  ctlTable(),
+  h("p",{textContent:"CONTROLLER BUTTONS: A = bottom (✕ on PlayStation), B = right (○), X = left (□), Y = top (△). In the quiz the four answers are matched to A, B, X, Y in the order they appear."}),
+  h("p",{textContent:"MOUSE / TOUCH: click or tap anything. Tap the ⌨ button beside the name box for a pop-up keyboard."}),
   sec("🕹 GAMEPLAY (next game)"),
   sel("Seconds per question","time",[[10,"10"],[15,"15"],[20,"20"],[30,"30"]]),
   sel("Questions per round","round",[[5,"5"],[8,"8"],[10,"10"],[12,"12"]]),
@@ -300,6 +396,7 @@ const pn=h("div",{id:"cs-pn",role:"dialog","aria-modal":"true","aria-label":"Set
  ov=h("div",{id:"cs-ov",hidden:true,onclick:e=>{if(e.target===ov)closeSettings()}},pn);
  document.body.append(gear,padTag,ov);
  buildPlayer();
+ buildOSK();
  apply();
 }
 
@@ -307,10 +404,15 @@ const pn=h("div",{id:"cs-pn",role:"dialog","aria-modal":"true","aria-label":"Set
 const DIRS=["up","down","left","right"];
 function visible(e){return !e.disabled&&!!(e.offsetWidth||e.offsetHeight||e.getClientRects().length)}
 function move(dir){
- const scope=ov&&!ov.hidden?ov:document;
+ const scope=osk&&!osk.hidden?osk:ov&&!ov.hidden?ov:document;
  const items=[...scope.querySelectorAll("button,input,select")].filter(visible);
  const cur=document.activeElement;
- if(!items.includes(cur)){const f=items.find(e=>e.tagName==="BUTTON")||items[0];if(f)f.focus();return}
+ if(!items.includes(cur)){
+  // nothing focused yet: start on the main button of the current screen (PLAY / PLAY AGAIN)
+  const pref=scope===document?[$("play"),$("again")].find(visible):null;
+  const f=pref||items.find(e=>e.tagName==="BUTTON")||items[0];
+  if(f)f.focus();return;
+ }
  const c=e=>{const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]},[cx,cy]=c(cur);
  const vert=dir==="up"||dir==="down";let best=null,bs=1e9;
  items.forEach(e=>{if(e===cur)return;const[x,y]=c(e),dx=x-cx,dy=y-cy;
@@ -318,8 +420,19 @@ function move(dir){
   if(f>4&&f+o*2<bs){bs=f+o*2;best=e}});
  if(best){best.focus();best.scrollIntoView({block:"nearest"});beep(300,.04)}
 }
+addEventListener("pointerdown",()=>setIn("kbm"),true);
 addEventListener("keydown",e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
+ setIn("kbm");
+ if(oskOpen()){   // pop-up keyboard is open: it gets every key
+  const k=e.key,d={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right"}[k];
+  if(k==="Escape"){e.preventDefault();closeOSK(false);return}
+  if(d){e.preventDefault();move(d);return}
+  if(k==="Backspace"){e.preventDefault();oskDel();return}
+  if(k===" "){e.preventDefault();oskAdd(" ");oskDone.focus();return}
+  if(/^[a-z0-9]$/i.test(k)){e.preventDefault();oskAdd(k.toUpperCase());oskDone.focus();return}   // typing moves focus to DONE so Enter finishes
+  return;   // Enter presses whichever key is highlighted
+ }
  const open=!!ov&&!ov.hidden;
  if(e.key==="Escape"){e.preventDefault();open?closeSettings():openSettings();return}
  if(!cfg.kbd)return;
@@ -338,6 +451,7 @@ addEventListener("keydown",e=>{
  if(!$("game").classList.contains("hide")){
   const n=+e.key;
   if(n>=1&&n<=4&&!locked&&$("ans").children[n-1])$("ans").children[n-1].click();
+  if((e.key===" "||e.key==="Enter")&&locked){e.preventDefault();skipWait()}   // skip the pause after an answer
  }
 });
 
@@ -348,11 +462,20 @@ function press(k){
  if(!cfg.pad)return;
  if(k==="lb")return goSong(-1);   // shoulder buttons change song on any screen
  if(k==="rb")return goSong(1);
+ const a=document.activeElement;
+ if(oskOpen()){   // pop-up keyboard: A type, B delete, Y space, Start done, Select cancel
+  if(k==="a"){if(a&&a.tagName==="BUTTON")a.click();else move("down");return}
+  if(k==="b")return oskDel();
+  if(k==="y")return oskAdd(" ");
+  if(k==="start")return closeOSK(true);
+  if(k==="select")return closeOSK(false);
+  if(DIRS.includes(k))move(k);
+  return;
+ }
  const open=!!ov&&!ov.hidden;
  if(k==="select")return open?closeSettings():openSettings();
- const a=document.activeElement;
  if(open){
-  if(k==="b")return closeSettings();
+  if(k==="b"||k==="start")return closeSettings();
   if(k==="left"||k==="right"){
    const d=k==="left"?-1:1;
    if(a&&a.type==="range"){a.value=(+a.value+d*(+a.step||1)).toFixed(2);a.dispatchEvent(new Event("input",{bubbles:true}));a.dispatchEvent(new Event("change",{bubbles:true}));return}
@@ -364,26 +487,33 @@ function press(k){
  }
  const inGame=!$("game").classList.contains("hide"),inEnd=!$("end").classList.contains("hide");
  if(inGame){
+  if(k==="start")return skipWait();   // skip the pause after an answer
   const i={a:0,b:1,x:2,y:3}[k],b=i!==undefined?$("ans").children[i]:null;
   if(b&&!locked)b.click();
   return;
  }
  if(k==="start")return(inEnd?$("again"):$("play")).click();
  if(k==="b"&&inEnd)return $("again").click();
+ if(!inEnd&&(k==="y"||(k==="a"&&a===$("nm"))))return openOSK(false);   // Y, or A on the name box, opens the pop-up keyboard
  if(k==="a"){if(a&&a.tagName==="BUTTON")a.click();else move("down");return}
  if(DIRS.includes(k))move(k);
 }
 function startPoll(){if(polling||!cfg.pad)return;polling=true;requestAnimationFrame(poll)}
 function poll(){   // only runs while a controller is connected
  const gp=navigator.getGamepads?[...navigator.getGamepads()].find(g=>g&&g.connected):null;
- if(!gp||!cfg.pad){padRef=null;prevPad={};if(padTag)padTag.hidden=true;document.body.classList.remove("cs-padmode");polling=false;return}
+ if(!gp||!cfg.pad){
+  padRef=null;prevPad={};if(padTag)padTag.hidden=true;document.body.classList.remove("cs-padmode");polling=false;
+  if(padLast&&padLast.dataset.s!=="off"){padLast.textContent=cfg.pad?"NONE FOUND - PRESS A BUTTON":"CONTROLLER CONTROLS ARE OFF";padLast.dataset.s="off"}
+  setIn("kbm");return;
+ }
  padRef=gp;if(padTag)padTag.hidden=false;document.body.classList.add("cs-padmode");
+ if(padLast&&padLast.dataset.s!=="on"){padLast.textContent="CONNECTED - PRESS A BUTTON";padLast.dataset.s="on"}
  const ax=gp.axes||[],cur={},now=performance.now();
  for(const k in PADMAP)cur[k]=!!(gp.buttons[PADMAP[k]]&&gp.buttons[PADMAP[k]].pressed);
  cur.left=cur.left||ax[0]<-.6;cur.right=cur.right||ax[0]>.6;cur.up=cur.up||ax[1]<-.6;cur.down=cur.down||ax[1]>.6;
  for(const k in cur){
   if(!cur[k])continue;
-  if(!prevPad[k]){unlock();press(k);holdPad[k]=now+350}
+  if(!prevPad[k]){unlock();setIn("pad");if(padLast)padLast.textContent="LAST BUTTON: "+k.toUpperCase();press(k);holdPad[k]=now+350}
   else if(DIRS.includes(k)&&now>=holdPad[k]){press(k);holdPad[k]=now+140}
  }
  prevPad=cur;
@@ -418,13 +548,17 @@ Object.keys(LEVELS).forEach(k=>{const b=document.createElement("button");b.textC
 $("nm").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("play").click()}});   // Enter in the name box = PLAY
 $("play").onclick=()=>{
  name=$("nm").value.trim().toUpperCase();
- if(!name&&document.body.classList.contains("cs-padmode"))name="PLAYER";
- if(!name){$("smsg").textContent="TYPE YOUR NAME FIRST!";$("nm").focus();return}
+ if(!name){   // no name yet: controller players get the pop-up keyboard, everyone else a prompt
+  if(lastIn==="pad"){$("smsg").textContent="";openOSK(true);return}
+  $("smsg").textContent="TYPE YOUR NAME FIRST! (OR CLICK ⌨ FOR THE POP-UP KEYBOARD)";$("nm").focus();return;
+ }
  try{if($("nm").value.trim())localStorage.setItem(NKEY,$("nm").value.trim())}catch(e){}
  eggStart(name);
  $("smsg").textContent="";jingle([523,659,784]);start();   // start sound
 };
 $("again").onclick=()=>{eggStop();show("start")};
+$("kb").onclick=()=>openOSK(false);
+$("gmsg").onclick=()=>skipWait();   // tap the message to skip the pause after an answer
 
 // ================= GAME =================
 function seenGet(){try{return JSON.parse(localStorage.getItem("cyberquiz-seen-"+level)||"[]")}catch(e){return[]}}
@@ -433,8 +567,12 @@ function showLives(){
  const n=Math.max(0,lives);
  $("lv").textContent=maxLives<=5?"♥".repeat(n)+"♡".repeat(maxLives-n):"♥ x"+n;
 }
+function skipWait(){
+ if(!nextT||(ov&&!ov.hidden))return;
+ clearTimeout(nextT);nextT=null;const f=nextFn;nextFn=null;if(f)f();
+}
 function start(){
- clearInterval(timer);
+ clearInterval(timer);clearTimeout(nextT);nextT=null;nextFn=null;
  const pool=BANK[level];
  TIME=cfg.time;ROUND=Math.min(cfg.round,pool.length);paused=false;
  let seen=seenGet();
@@ -452,7 +590,9 @@ function next(){
  const x=qs[idx];locked=false;left=TIME;lastSec=-1;
  $("qn").textContent="Q "+(idx+1)+"/"+qs.length;$("sc").textContent="SCORE "+score;showLives();
  $("q").textContent=x.q;$("gmsg").textContent="";$("ans").replaceChildren();
- x.opts.forEach(o=>{const b=document.createElement("button");b.textContent=o;b.onclick=()=>answer(b,o);$("ans").appendChild(b)});
+ x.opts.forEach((o,i)=>{const b=document.createElement("button");b.textContent=o;b.onclick=()=>answer(b,o);
+  b.dataset.k="["+(i+1)+"] ";b.dataset.p="("+"ABXY"[i]+") ";   // shown in front of each answer: key number, or controller button
+  $("ans").appendChild(b)});
  tick();clearInterval(timer);
  timer=setInterval(()=>{if(paused||document.hidden)return;left-=0.25;tick();if(left<=0)answer(null,null)},250);
 }
@@ -477,8 +617,8 @@ function answer(btn,val){
   const g=$("game");g.classList.add("shake");setTimeout(()=>g.classList.remove("shake"),400)}
  $("sc").textContent="SCORE "+score;showLives();
  idx++;
- if(lives<=0)setTimeout(()=>finish(idx<qs.length),cfg.delay);   // out of lives
- else setTimeout(next,cfg.delay);
+ nextFn=lives<=0?()=>finish(idx<qs.length):next;   // out of lives ends the game
+ nextT=setTimeout(skipWait,cfg.delay);              // the pause can be skipped early (Space / Start / tap the message)
 }
 
 // end-of-quiz feedback on the questions answered wrongly
@@ -538,6 +678,7 @@ function loadBoard(){
 
 // ---------- start-up (keep at the very bottom) ----------
 buildSettings();
+updateLegend();   // fill in the control hints on every screen
 startPoll();addEventListener("gamepadconnected",startPoll);
 render(localScores(),"LOADING...");
 (async()=>{try{db=await claude.use("db")}catch(e){db=null}loadBoard()})();
