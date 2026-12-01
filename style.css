@@ -30,6 +30,7 @@ button:disabled{cursor:default}
 .ans button.right::before{content:"✓ "}
 .ans button.wrong::before{content:"✗ "}
 .msg{min-height:24px;font-size:.9em;margin-top:14px;color:var(--a);line-height:1.8}
+#gmsg{cursor:pointer}
 table{width:100%;border-collapse:collapse;font-size:.9em}
 th{color:var(--b);text-align:left;padding:6px 4px}
 td{padding:8px 4px;border-top:2px dashed var(--b)}
@@ -58,7 +59,7 @@ tr.me td{color:var(--c)}
 @media (prefers-reduced-motion:reduce){.ans button.pop,#game.shake{animation:none}}
 
 /* ---------- Results stats and low-time warning ---------- */
-.stats{text-align:center;color:var(--a);font-size:.9em;margin:6px 0 10px;line-height:1.8}
+.stats{text-align:center;color:var(--a);font-size:.9em;margin:6px 0 10px;line-height:1.9;white-space:pre-line}
 #tm.low{color:var(--bad)}
 .bar i.low{background:var(--bad)}
 
