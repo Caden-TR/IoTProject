@@ -44,7 +44,8 @@ const DEF={
  time:15,
  round:10,
  lives:3,
- delay:1700
+ delay:1700,
+ diff:"ramp"
 };
 let cfg=Object.assign({},DEF);
 try{
@@ -410,6 +411,7 @@ const pn=h("div",{id:"cs-pn",role:"dialog","aria-modal":"true","aria-label":"Set
   h("p",{textContent:"CONTROLLER BUTTONS: A = bottom (✕ on PlayStation), B = right (○), X = left (□), Y = top (△). In the quiz the four answers are matched to A, B, X, Y in the order they appear."}),
   h("p",{textContent:"MOUSE / TOUCH: click or tap anything. Tap the ⌨ button beside the name box for a pop-up keyboard."}),
   sec("🕹 GAMEPLAY (next game)"),
+  sel("Difficulty","diff",[["ramp","RAMP UP"],[1,"EASY"],[2,"MEDIUM"],[3,"HARD"]]),
   sel("Seconds per question","time",[[10,"10"],[15,"15"],[20,"20"],[30,"30"]]),
   sel("Questions per round","round",[[5,"5"],[8,"8"],[10,"10"],[12,"12"]]),
   sel("Lives per game","lives",[[1,"1"],[3,"3"],[5,"5"],[10,"10"]]),
@@ -608,24 +610,39 @@ function showLives(){
 function runNext(){clearTimeout(nextT);nextT=null;const f=nextFn;nextFn=null;if(f)f()}
 function schedNext(ms){nextT=setTimeout(()=>{if(ov&&!ov.hidden)schedNext(250);else runNext()},ms)}
 function skipWait(){if(!nextT||(ov&&!ov.hidden))return;runNext()}
+// picks a round by difficulty: RAMP UP = ~40% easy, 35% medium, 25% hard, in that order
+function pickRound(pool){
+ const seen=new Set(seenGet().filter(i=>i<pool.length)),by=[[],[],[]];
+ pool.forEach((r,i)=>by[r[0]-1].push(i));
+ const n=Math.min(cfg.round,pool.length),used=new Set(),need=[0,0,0],picks=[];
+ if(cfg.diff==="ramp"){need[0]=Math.round(n*.4);need[2]=Math.round(n*.25);need[1]=n-need[0]-need[2]}
+ else need[+cfg.diff-1]=n;
+ [0,1,2].forEach(t=>{
+  if(!need[t])return;
+  // this tier first (unseen before seen), then borrow from the nearest tiers if it runs short
+  const order=[t,...[0,1,2].filter(x=>x!==t).sort((a,b)=>Math.abs(a-t)-Math.abs(b-t))];
+  const list=[];
+  order.forEach(o=>{const s=shuffle(by[o]);list.push(...s.filter(i=>!seen.has(i)),...s.filter(i=>seen.has(i)))});
+  list.filter(i=>!used.has(i)).slice(0,need[t]).forEach(i=>{used.add(i);picks.push(i)});
+ });
+ let s=[...seen,...picks];if(s.length>=pool.length)s=picks.slice();
+ seenSet(s);
+ return picks;
+}
 function start(){
  clearInterval(timer);clearTimeout(nextT);nextT=null;nextFn=null;
  const pool=BANK[level];
- TIME=cfg.time;ROUND=Math.min(cfg.round,pool.length);paused=false;
- let seen=seenGet();
- let order=shuffle(pool.map((_,i)=>i));
- let fresh=order.filter(i=>!seen.includes(i));
- if(fresh.length<ROUND){seen=[];fresh=order}
- const pick=fresh.slice(0,ROUND);seenSet(seen.concat(pick));
- // each row is [question, correct, wrong, wrong, wrong, explanation]
- qs=pick.map(i=>{const r=pool[i];return{q:r[0],c:r[1],opts:shuffle(r.slice(1,5)),e:r[5]||""}});
+ TIME=cfg.time;ROUND=cfg.round;paused=false;
+ const pick=pickRound(pool);
+ // each row is [difficulty, question, correct, wrong, wrong, wrong, explanation]
+ qs=pick.map(i=>{const r=pool[i];return{q:r[1],c:r[2],opts:shuffle(r.slice(2,6)),e:r[6]||"",d:r[0]}});
  maxLives=lives=cfg.lives;missed=[];right=0;bestStreak=0;
  idx=0;score=0;streak=0;myLast=null;show("game");next();
 }
 function next(){
  if(idx>=qs.length)return finish(false);
  const x=qs[idx];locked=false;left=TIME;lastSec=-1;
- $("qn").textContent="Q "+(idx+1)+"/"+qs.length;$("sc").textContent="SCORE "+score;showLives();
+ $("qn").textContent="Q "+(idx+1)+"/"+qs.length+" "+"★".repeat(x.d)+"☆".repeat(3-x.d);$("sc").textContent="SCORE "+score;showLives();
  $("q").textContent=x.q;$("gmsg").textContent="";$("ans").replaceChildren();
  x.opts.forEach((o,i)=>{const b=document.createElement("button");b.textContent=o;b.onclick=()=>answer(b,o);
   b.dataset.k="["+(i+1)+"] ";b.dataset.p="("+"ABXY"[i]+") ";   // shown in front of each answer: key number, or controller button
@@ -646,7 +663,7 @@ function answer(btn,val){
  [...$("ans").children].forEach(b=>{b.disabled=true;if(b.textContent===x.c)b.classList.add("right")});
  if(btn){btn.classList.add("pop");if(!ok)btn.classList.add("wrong")}
  if(ok){streak++;right++;if(streak>bestStreak)bestStreak=streak;
-  const pts=100+Math.round(Math.max(0,left)/TIME*50)+(streak-1)*10;score+=pts;
+  const pts=Math.round((100+Math.round(Math.max(0,left)/TIME*50)+(streak-1)*10)*[1,1.5,2][x.d-1]);score+=pts;
   $("gmsg").textContent="CORRECT! +"+pts+(streak>1?"  ("+streak+" IN A ROW!)":"")+(x.e?"  "+x.e:"");beep(660,.1);beep(880,.14,.1)}
  else{streak=0;lives--;missed.push({q:x.q,c:x.c,you:val,e:x.e});
   $("gmsg").textContent=(val===null?"TIME UP! ":"WRONG! ")+(x.e||"THE ANSWER IS GREEN.");
