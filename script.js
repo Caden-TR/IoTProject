@@ -8,6 +8,9 @@ let lives=3,maxLives=3,missed=[];   // lives for the current game, and the quest
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function show(id){["start","game","end"].forEach(s=>$(s).classList.toggle("hide",s!==id))}
 
+// remove accidental duplicate screens (keeps the first of each)
+["start","game","end"].forEach(id=>document.querySelectorAll("#"+id).forEach((el,i)=>{if(i>0)el.remove()}));
+
 // ================= SETTINGS DATA =================
 const SKEY="cyberquiz-settings";
 const DEF={
