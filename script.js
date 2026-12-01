@@ -232,7 +232,7 @@ const CONTROLS=[
  ["Skip the wait after an answer","Space","Start"],
  ["Start the game","Enter in the name box","Start"],
  ["Type your name","Type in the box","Y (or A on the box) opens the pop-up keyboard"],
- ["Pop-up keyboard: type / delete / space","Letters / Backspace / Space","A / B / Y"],
+ ["Pop-up keyboard: type / delete / space","Letters / Backspace / Space","A / B or LB (hold to repeat) / Y or RB"],
  ["Pop-up keyboard: finish / cancel","Enter / Esc","Start / Select"],
  ["Play again (results screen)","Arrows then Enter","Start or B"],
  ["Open settings","Esc or S","Select"],
@@ -288,15 +288,19 @@ const STYLE=`
 #osk-pn h2{font-size:1.2em;color:var(--c,#ffe600);margin:0 0 10px;text-align:center}
 #osk-d{font-size:1.6em;min-height:1.9em;text-align:center;color:var(--good,#39ff88);background:var(--input,#000);border:3px solid var(--b,#ff2ec4);border-radius:var(--r,0);padding:8px;margin-bottom:12px;letter-spacing:.1em;overflow:hidden}
 .osk-r{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
-.osk-r .cs-btn{flex:1 1 0;min-width:0;padding:8px 0;font-size:1.1em;min-height:44px}
-.osk-r .osk-f{flex:2 1 0}
+.osk-r .cs-btn{flex:1 1 0;min-width:0;padding:8px 0;font-size:1.1em;min-height:48px}
+.osk-r .osk-k{flex:0 0 calc((100% - 54px)/10)}
+.osk-r .osk-f{flex:1 1 0;font-size:.8em;padding:8px 4px}
+#osk-c{text-align:right;font-size:.7em;opacity:.8;margin:-6px 0 10px}
+#osk-pn button:focus{transform:scale(1.1);position:relative;z-index:1}
+@media (max-width:520px){.osk-r{gap:4px}.osk-r .osk-k{flex-basis:calc((100% - 36px)/10);font-size:.95em}}
 #osk-l{font-size:.7em;line-height:1.9;margin:10px 0 0;text-align:center;color:var(--a,#22f0ff)}
 .cs-btn:focus-visible,#cs-pn select:focus-visible,#osk-pn button:focus,#cs-pn input:focus-visible,#cs-mt:focus-visible,#cs-mv:focus-visible,body.cs-padmode button:focus,body.cs-padmode select:focus,body.cs-padmode input:focus{outline:4px solid var(--c,#ffe600);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
 function openSettings(){
  paused=!$("game").classList.contains("hide");
- ov.hidden=false;apply();ov.querySelector(".cs-close").focus();
+ ov.hidden=false;apply();ov.scrollTop=0;ov.querySelector(".cs-btn").focus();
 }
 function closeSettings(){ov.hidden=true;paused=false;gear.focus()}
 
@@ -319,19 +323,41 @@ function buildPlayer(){
 }
 
 // ================= POP-UP KEYBOARD (for typing the player name) =================
-let oskVal="",oskGo=false,oskDone=null,oskDisp=null,oskLegend=null;
+let oskVal="",oskGo=false,oskDone=null,oskDisp=null,oskLegend=null,oskCnt=null,oskBtn={};
 const OSK_ROWS=["1234567890","QWERTYUIOP","ASDFGHJKL","ZXCVBNM"];
 function oskOpen(){return !!osk&&!osk.hidden}
-function oskRender(){oskDisp.textContent=oskVal+"_"}
+function oskRender(){oskDisp.textContent=oskVal+"_";oskCnt.textContent=oskVal.length+"/10"}
 function oskAdd(ch){if(oskVal.length>=10){beep(160,.08);return}oskVal+=ch;oskRender();beep(440,.04)}
 function oskDel(){if(oskVal){oskVal=oskVal.slice(0,-1);oskRender();beep(300,.05)}}
 function openOSK(thenPlay){
  oskVal=$("nm").value.toUpperCase().slice(0,10);oskGo=!!thenPlay;
- oskLegend.textContent=lastIn==="pad"
-  ?"D-PAD = MOVE · A = TYPE THE KEY · B = DELETE · Y = SPACE · START = DONE · SELECT = CANCEL"
+ const pad=lastIn==="pad";   // controller players see which button does what
+ oskBtn.space.textContent=pad?"SPACE (Y)":"SPACE";
+ oskBtn.del.textContent=pad?"⌫ DEL (B)":"⌫ DEL";
+ oskBtn.clear.textContent="CLEAR";
+ oskBtn.done.textContent=pad?"✔ DONE (START)":"✔ DONE";
+ oskBtn.cancel.textContent=pad?"✖ CANCEL (SELECT)":"✖ CANCEL";
+ oskLegend.textContent=pad
+  ?"D-PAD OR STICK = MOVE (WRAPS AROUND) · A = TYPE · B OR LB = DELETE (HOLD TO REPEAT) · Y OR RB = SPACE · START = DONE · SELECT = CANCEL"
   :"CLICK OR TAP THE KEYS, OR TYPE ON YOUR KEYBOARD · BACKSPACE = DELETE · ENTER = DONE · ESC = CANCEL";
  oskRender();osk.hidden=false;
- osk.querySelectorAll(".osk-k")[10].focus();   // start on the Q key
+ oskRows()[2][0].focus();   // start on the A key
+}
+// keyboard layout as rows of buttons, so the d-pad can move around it (and wrap at the edges)
+function oskRows(){return [...osk.querySelectorAll(".osk-r")].map(r=>[...r.children])}
+function oskMove(dir){
+ const rows=oskRows(),cur=document.activeElement,r=rows.findIndex(row=>row.includes(cur));
+ if(r<0){rows[2][0].focus();return}
+ let target;
+ if(dir==="left"||dir==="right"){
+  const row=rows[r],n=row.length,c=row.indexOf(cur);
+  target=row[(c+(dir==="right"?1:-1)+n)%n];
+ }else{   // up/down: go to the key in the next row that sits closest to where we are
+  const b=cur.getBoundingClientRect(),mid=b.left+b.width/2;
+  const nr=rows[(r+(dir==="down"?1:-1)+rows.length)%rows.length];
+  target=nr.reduce((best,e)=>{const q=e.getBoundingClientRect(),d=Math.abs(q.left+q.width/2-mid);return !best||d<best.d?{e,d}:best},null).e;
+ }
+ target.focus();beep(300,.04);
 }
 function closeOSK(save){
  if(!oskOpen())return;
@@ -346,15 +372,16 @@ function closeOSK(save){
 }
 function buildOSK(){
  oskDisp=h("div",{id:"osk-d","aria-live":"polite"});
- const fn=(label,cls,act)=>h("button",{type:"button",className:"cs-btn osk-f "+cls,textContent:label,onclick:act});
+ oskCnt=h("div",{id:"osk-c"});
+ const fn=(key,label,cls,act)=>oskBtn[key]=h("button",{type:"button",className:"cs-btn osk-f "+cls,textContent:label,onclick:act});
  const rows=OSK_ROWS.map(r=>h("div",{className:"osk-r"},[...r].map(ch=>h("button",{type:"button",className:"cs-btn osk-k",textContent:ch,onclick:()=>oskAdd(ch)}))));
- oskDone=fn("✔ DONE","osk-ok",()=>closeOSK(true));
- rows.push(h("div",{className:"osk-r"},fn("SPACE","",()=>oskAdd(" ")),fn("⌫ DEL","",oskDel),fn("CLEAR","",()=>{oskVal="";oskRender()})));
- rows.push(h("div",{className:"osk-r"},oskDone,fn("✖ CANCEL","",()=>closeOSK(false))));
+ rows.push(h("div",{className:"osk-r"},fn("space","SPACE","",()=>oskAdd(" ")),fn("del","⌫ DEL","",oskDel),fn("clear","CLEAR","",()=>{oskVal="";oskRender()})));
+ rows.push(h("div",{className:"osk-r"},fn("done","✔ DONE","osk-ok",()=>closeOSK(true)),fn("cancel","✖ CANCEL","",()=>closeOSK(false))));
+ oskDone=oskBtn.done;
  oskLegend=h("p",{id:"osk-l"});
  osk=h("div",{id:"cs-osk",hidden:true},
   h("div",{id:"osk-pn",role:"dialog","aria-modal":"true","aria-label":"Pop-up keyboard"},
-   h("h2",{textContent:"ENTER YOUR NAME"}),oskDisp,rows,oskLegend));
+   h("h2",{textContent:"ENTER YOUR NAME"}),oskDisp,oskCnt,rows,oskLegend));
  document.body.append(osk);
 }
 
@@ -404,7 +431,8 @@ const pn=h("div",{id:"cs-pn",role:"dialog","aria-modal":"true","aria-label":"Set
 const DIRS=["up","down","left","right"];
 function visible(e){return !e.disabled&&!!(e.offsetWidth||e.offsetHeight||e.getClientRects().length)}
 function move(dir){
- const scope=osk&&!osk.hidden?osk:ov&&!ov.hidden?ov:document;
+ if(oskOpen())return oskMove(dir);
+ const scope=ov&&!ov.hidden?ov:document;
  const items=[...scope.querySelectorAll("button,input,select")].filter(visible);
  const cur=document.activeElement;
  if(!items.includes(cur)){
@@ -427,6 +455,7 @@ addEventListener("keydown",e=>{
  if(oskOpen()){   // pop-up keyboard is open: it gets every key
   const k=e.key,d={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right"}[k];
   if(k==="Escape"){e.preventDefault();closeOSK(false);return}
+  if(k==="Tab"){e.preventDefault();const all=[...osk.querySelectorAll("button")],n=all.length;all[(all.indexOf(document.activeElement)+(e.shiftKey?-1:1)+n)%n].focus();return}
   if(d){e.preventDefault();move(d);return}
   if(k==="Backspace"){e.preventDefault();oskDel();return}
   if(k===" "){e.preventDefault();oskAdd(" ");oskDone.focus();return}
@@ -458,20 +487,26 @@ addEventListener("keydown",e=>{
 // ================= CONTROLLER =================
 const PADMAP={a:0,b:1,x:2,y:3,lb:4,rb:5,select:8,start:9,up:12,down:13,left:14,right:15};
 let prevPad={},holdPad={},padRef=null,polling=false;
+// A button: press a button, step a drop-down list to its next option, otherwise move on
+function padA(a){
+ if(a&&a.tagName==="BUTTON"){a.click();return}
+ if(a&&a.tagName==="SELECT"){a.selectedIndex=(a.selectedIndex+1)%a.options.length;a.dispatchEvent(new Event("change",{bubbles:true}));return}
+ move("down");
+}
 function press(k){
  if(!cfg.pad)return;
- if(k==="lb")return goSong(-1);   // shoulder buttons change song on any screen
- if(k==="rb")return goSong(1);
  const a=document.activeElement;
- if(oskOpen()){   // pop-up keyboard: A type, B delete, Y space, Start done, Select cancel
-  if(k==="a"){if(a&&a.tagName==="BUTTON")a.click();else move("down");return}
-  if(k==="b")return oskDel();
-  if(k==="y")return oskAdd(" ");
+ if(oskOpen()){   // pop-up keyboard: A type, B/LB delete, Y/RB space, Start done, Select cancel
+  if(k==="a")return padA(a);
+  if(k==="b"||k==="lb")return oskDel();
+  if(k==="y"||k==="rb")return oskAdd(" ");
   if(k==="start")return closeOSK(true);
   if(k==="select")return closeOSK(false);
   if(DIRS.includes(k))move(k);
   return;
  }
+ if(k==="lb")return goSong(-1);   // shoulder buttons change song on any other screen
+ if(k==="rb")return goSong(1);
  const open=!!ov&&!ov.hidden;
  if(k==="select")return open?closeSettings():openSettings();
  if(open){
@@ -481,7 +516,7 @@ function press(k){
    if(a&&a.type==="range"){a.value=(+a.value+d*(+a.step||1)).toFixed(2);a.dispatchEvent(new Event("input",{bubbles:true}));a.dispatchEvent(new Event("change",{bubbles:true}));return}
    if(a&&a.tagName==="SELECT"){const n=a.selectedIndex+d;if(n>=0&&n<a.options.length){a.selectedIndex=n;a.dispatchEvent(new Event("change",{bubbles:true}))}return}
   }
-  if(k==="a"){if(a&&a.tagName==="BUTTON")a.click();else move("down");return}
+  if(k==="a")return padA(a);
   if(DIRS.includes(k))move(k);
   return;
  }
@@ -495,26 +530,28 @@ function press(k){
  if(k==="start")return(inEnd?$("again"):$("play")).click();
  if(k==="b"&&inEnd)return $("again").click();
  if(!inEnd&&(k==="y"||(k==="a"&&a===$("nm"))))return openOSK(false);   // Y, or A on the name box, opens the pop-up keyboard
- if(k==="a"){if(a&&a.tagName==="BUTTON")a.click();else move("down");return}
+ if(k==="a")return padA(a);
  if(DIRS.includes(k))move(k);
 }
 function startPoll(){if(polling||!cfg.pad)return;polling=true;requestAnimationFrame(poll)}
 function poll(){   // only runs while a controller is connected
- const gp=navigator.getGamepads?[...navigator.getGamepads()].find(g=>g&&g.connected):null;
+ const pads=navigator.getGamepads?[...navigator.getGamepads()].filter(g=>g&&g.connected):[];
+ const gp=pads.find(g=>g.mapping==="standard")||pads[0]||null;   // prefer a standard-layout pad
  if(!gp||!cfg.pad){
   padRef=null;prevPad={};if(padTag)padTag.hidden=true;document.body.classList.remove("cs-padmode");polling=false;
   if(padLast&&padLast.dataset.s!=="off"){padLast.textContent=cfg.pad?"NONE FOUND - PRESS A BUTTON":"CONTROLLER CONTROLS ARE OFF";padLast.dataset.s="off"}
   setIn("kbm");return;
  }
  padRef=gp;if(padTag)padTag.hidden=false;document.body.classList.add("cs-padmode");
- if(padLast&&padLast.dataset.s!=="on"){padLast.textContent="CONNECTED - PRESS A BUTTON";padLast.dataset.s="on"}
+ if(padLast&&padLast.dataset.s!=="on"){padLast.textContent=gp.mapping==="standard"?"CONNECTED - PRESS A BUTTON":"CONNECTED (UNUSUAL LAYOUT, BUTTONS MAY DIFFER)";padLast.dataset.s="on"}
  const ax=gp.axes||[],cur={},now=performance.now();
  for(const k in PADMAP)cur[k]=!!(gp.buttons[PADMAP[k]]&&gp.buttons[PADMAP[k]].pressed);
- cur.left=cur.left||ax[0]<-.6;cur.right=cur.right||ax[0]>.6;cur.up=cur.up||ax[1]<-.6;cur.down=cur.down||ax[1]>.6;
+ const sx=ax[0]||0,sy=ax[1]||0,horiz=Math.abs(sx)>=Math.abs(sy);   // stick: only the stronger direction counts, so diagonals don't double-move
+ cur.left=cur.left||(horiz&&sx<-.6);cur.right=cur.right||(horiz&&sx>.6);cur.up=cur.up||(!horiz&&sy<-.6);cur.down=cur.down||(!horiz&&sy>.6);
  for(const k in cur){
   if(!cur[k])continue;
   if(!prevPad[k]){unlock();setIn("pad");if(padLast)padLast.textContent="LAST BUTTON: "+k.toUpperCase();press(k);holdPad[k]=now+350}
-  else if(DIRS.includes(k)&&now>=holdPad[k]){press(k);holdPad[k]=now+140}
+  else if((DIRS.includes(k)||(oskOpen()&&(k==="b"||k==="lb")))&&now>=holdPad[k]){press(k);holdPad[k]=now+140}   // hold a direction (or delete in the pop-up keyboard) to repeat
  }
  prevPad=cur;
  requestAnimationFrame(poll);
@@ -567,10 +604,10 @@ function showLives(){
  const n=Math.max(0,lives);
  $("lv").textContent=maxLives<=5?"♥".repeat(n)+"♡".repeat(maxLives-n):"♥ x"+n;
 }
-function skipWait(){
- if(!nextT||(ov&&!ov.hidden))return;
- clearTimeout(nextT);nextT=null;const f=nextFn;nextFn=null;if(f)f();
-}
+// the short pause after each answer: it can be skipped, and it waits while settings are open
+function runNext(){clearTimeout(nextT);nextT=null;const f=nextFn;nextFn=null;if(f)f()}
+function schedNext(ms){nextT=setTimeout(()=>{if(ov&&!ov.hidden)schedNext(250);else runNext()},ms)}
+function skipWait(){if(!nextT||(ov&&!ov.hidden))return;runNext()}
 function start(){
  clearInterval(timer);clearTimeout(nextT);nextT=null;nextFn=null;
  const pool=BANK[level];
@@ -618,7 +655,7 @@ function answer(btn,val){
  $("sc").textContent="SCORE "+score;showLives();
  idx++;
  nextFn=lives<=0?()=>finish(idx<qs.length):next;   // out of lives ends the game
- nextT=setTimeout(skipWait,cfg.delay);              // the pause can be skipped early (Space / Start / tap the message)
+ schedNext(cfg.delay);                              // the pause can be skipped early (Space / Start / tap the message)
 }
 
 // end-of-quiz feedback on the questions answered wrongly
