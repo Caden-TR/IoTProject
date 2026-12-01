@@ -111,7 +111,7 @@ music.addEventListener("ended",()=>{failed=0;goSong(1)});   // song finished: pl
 music.addEventListener("playing",()=>{
  failed=0;stopGestureWatch();
  const t=$("cs-mt"),o=t&&t.options[plOrder[pos]];
- if(o)o.textContent="♪ "+PLAYLIST[plOrder[pos]].title;
+ if(o)o.textContent=PLAYLIST[plOrder[pos]].title;
 });
 // a missing or broken file: try the other likely locations, then mark it in the menu and skip to the next song
 music.addEventListener("error",()=>{
@@ -126,7 +126,7 @@ music.addEventListener("error",()=>{
  const why=c===4?"not found / unsupported":c===2?"network error":c===3?"decode error":"error";
  console.warn("Music failed ("+why+"). Last address tried:",music.src);
  const t=$("cs-mt"),o=t&&t.options[plOrder[pos]];
- if(o)o.textContent="⚠ "+song.title+" ("+why+")";
+ if(o)o.textContent="ERROR: "+song.title+" ("+why+")";
  failed++;
  if(PLAYLIST.length>1&&failed<PLAYLIST.length)goSong(1);
 });
@@ -232,7 +232,7 @@ function buildPlayer(){
  const play=h("button",{className:"cs-btn",title:"Play / pause music (M)",onclick:()=>{cfg.music=!cfg.music;commit()}});
  const next=h("button",{className:"cs-btn",textContent:"⏭",title:"Next song (N)","aria-label":"Next song",onclick:()=>goSong(1)});
  const ttl=h("select",{id:"cs-mt",title:"Choose song",onchange:()=>{pickSong(+ttl.value);ttl.blur()}});   // blur so keys 1-4 keep working in the quiz
- PLAYLIST.forEach((s,i)=>ttl.append(h("option",{value:i,textContent:"♪ "+s.title})));
+ PLAYLIST.forEach((s,i)=>ttl.append(h("option",{value:i,textContent:s.title})));
  ttl.setAttribute("aria-label","Choose song");
  const vol=h("input",{id:"cs-mv",type:"range",min:0,max:1,step:.05,value:cfg.musicVol,title:"Music volume (+ / -)",oninput:()=>{cfg.musicVol=+vol.value;commit()}});
  vol.setAttribute("aria-label","Music volume");
