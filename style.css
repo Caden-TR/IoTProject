@@ -4,7 +4,7 @@
 *{box-sizing:inherit}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);font-size:var(--fs);line-height:1.6}
 body{min-height:100vh;background:var(--bgi) var(--bg)}
-main{max-width:760px;margin:0 auto;padding:16px 14px 40px}
+main{max-width:760px;margin:0 auto;padding:16px 14px 90px}
 h1{font-size:min(2.6em,6vw);text-align:center;color:var(--a);text-shadow:var(--tsh);margin:10px 0 4px;line-height:1.2}
 h2{font-size:1.3em;color:var(--c);margin:0 0 14px}
 .sub{text-align:center;color:var(--b);margin-bottom:16px;font-size:.9em}
@@ -56,6 +56,11 @@ tr.me td{color:var(--c)}
 .ans button.pop{animation:pop .25s}
 #game.shake{animation:shake .4s}
 @media (prefers-reduced-motion:reduce){.ans button.pop,#game.shake{animation:none}}
+
+/* ---------- Results stats and low-time warning ---------- */
+.stats{text-align:center;color:var(--a);font-size:.9em;margin:6px 0 10px;line-height:1.8}
+#tm.low{color:var(--bad)}
+.bar i.low{background:var(--bad)}
 
 /* ---------- COLOUR THEMES (chosen in Settings) ---------- */
 :root[data-theme="sunset"]{
