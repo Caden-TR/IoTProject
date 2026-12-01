@@ -20,7 +20,7 @@
   <label>CHOOSE YOUR LEVEL</label>
   <div class="ages" id="ages"></div>
   <button class="go" id="play">▶ PLAY</button>
-  <div class="msg" id="smsg"></div>
+  <div class="msg" id="smsg" aria-live="polite"></div>
 </section>
 
 <section id="game" class="box hide">
@@ -28,13 +28,14 @@
   <div class="bar"><i id="fill"></i></div>
   <p class="q" id="q"></p>
   <div class="ans" id="ans"></div>
-  <div class="msg" id="gmsg"></div>
+  <div class="msg" id="gmsg" aria-live="polite"></div>
 </section>
 
 <section id="end" class="box hide">
   <h2 id="endh">GAME OVER</h2>
   <div class="big" id="final"></div>
-  <div class="msg" id="emsg" style="text-align:center"></div>
+  <div class="stats" id="stats"></div>
+  <div class="msg" id="emsg" style="text-align:center" aria-live="polite"></div>
   <div id="review"></div>
   <button class="go" id="again">▶ PLAY AGAIN</button>
 </section>
