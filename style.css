@@ -29,7 +29,7 @@ button:disabled{cursor:default}
 .ans button.wrong{background:var(--bad);color:var(--ong);border-color:var(--bad)}
 .ans button.right::before{content:"✓ "}
 .ans button.wrong::before{content:"✗ "}
-.msg{min-height:24px;font-size:.9em;margin-top:14px;color:var(--a)}
+.msg{min-height:24px;font-size:.9em;margin-top:14px;color:var(--a);line-height:1.8}
 table{width:100%;border-collapse:collapse;font-size:.9em}
 th{color:var(--b);text-align:left;padding:6px 4px}
 td{padding:8px 4px;border-top:2px dashed var(--b)}
@@ -42,3 +42,20 @@ tr.me td{color:var(--c)}
 
 /* Easter egg look (name V) */
 :root[data-egg]{--a:#fcee0a;--b:#00f0ff;--c:#ff003c;--glow:0 0 22px rgba(252,238,10,.5);--tsh:3px 3px 0 #ff003c}
+
+/* ---------- Logo, lives, review, animations ---------- */
+.logo{text-align:center;font-size:3em;line-height:1;margin-top:6px;filter:drop-shadow(0 0 12px var(--a))}
+#lv{color:var(--bad)}
+#review{margin-top:16px}
+#review h3{font-size:1em;color:var(--b);margin:0 0 10px;border-bottom:2px dashed var(--b);padding-bottom:6px;line-height:1.6}
+.rv{border:3px solid var(--b);border-radius:var(--r);padding:10px;margin-bottom:10px;font-size:.85em;line-height:1.7}
+.rv p{margin:4px 0}
+.rq{color:var(--c)}
+.ry{color:var(--bad)}
+.rc{color:var(--good)}
+.re{color:var(--a)}
+@keyframes pop{50%{transform:scale(1.06)}}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.ans button.pop{animation:pop .25s}
+#game.shake{animation:shake .4s}
+@media (prefers-reduced-motion:reduce){.ans button.pop,#game.shake{animation:none}}
