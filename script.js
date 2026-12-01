@@ -109,8 +109,19 @@ function updateTitle(){
  }
 }
 
-// shows a small hint in the music player while the browser is blocking sound
-function hint(on){blocked=on;const el=$("cs-hint");if(el)el.hidden=!on}
+// shows a prompt while the browser is blocking sound: a small hint in the player plus a full-screen cover.
+// The cover goes away on the first click, or as soon as the music starts playing.
+let gate=null;
+function hint(on){
+ blocked=on;const el=$("cs-hint");if(el)el.hidden=!on;
+ if(on&&!gate){
+  gate=h("div",{id:"cs-gate",textContent:"▶ CLICK OR PRESS ANY KEY TO START"});
+  gate.style.cssText="position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.85);color:#ffe600;font-size:1.2em;text-align:center;padding:20px;cursor:pointer";
+  gate.addEventListener("click",()=>hint(false));
+  document.body.append(gate);
+ }
+ if(gate)gate.style.display=on?"flex":"none";
+}
 
 // paths tried in order for each song, in case the folder layout is slightly different
 function candidates(f){
@@ -160,6 +171,7 @@ music.addEventListener("error",()=>{
  const c=music.error?music.error.code:0;
  const why=c===4?"not found / unsupported":c===2?"network error":c===3?"decode error":"error";
  console.warn("Music failed ("+why+"). Last address tried:",music.src);
+ hint(false);   // never leave the click-to-start cover up when the music file can't load
  const t=$("cs-mt"),o=t&&t.options[plOrder[pos]];
  if(o)o.textContent="ERROR: "+song.title+" ("+why+")";
  failed++;
