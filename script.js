@@ -734,8 +734,17 @@ function quitGame(){
  locked=false;paused=false;
  eggStop();show("start");
 }
-if($("quit"))$("quit").onclick=quitGame;   // the guard means a missing button can never stop the rest of the script
-
+// BACK TO MENU button on the quiz screen. If index.html doesn't already have one, create it here.
+(function(){
+ let q=$("quit");
+ if(!q){
+  q=document.createElement("button");
+  q.id="quit";q.type="button";q.className="go alt";q.textContent="✖ BACK TO MENU";
+  const g=$("game"),m=$("gmsg");
+  if(m&&m.parentNode===g)m.after(q);else g.append(q);
+ }
+ q.onclick=quitGame;
+})();
 // ================= GAME =================
 function seenGet(){try{return JSON.parse(localStorage.getItem("cyberquiz-seen-"+level)||"[]")}catch(e){return[]}}
 function seenSet(v){try{localStorage.setItem("cyberquiz-seen-"+level,JSON.stringify(v))}catch(e){}}
