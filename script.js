@@ -121,20 +121,11 @@ function updateTitle(){
  }
 }
 
-// shows a prompt while the browser is blocking sound: a small hint in the player plus a full-screen cover.
-// The cover goes away as soon as the sound is really on (the first click, tap, key press or controller button).
-let gate=null;
+// shows a small hint in the music player while the browser is blocking sound.
+// IMPORTANT: this must never cover the page (an old full-screen cover blocked the PLAY button).
+// The first click, tap, key press or controller button anywhere turns the sound on AND still reaches whatever was clicked.
 function hint(on){
  blocked=on;const el=$("cs-hint");if(el)el.hidden=!on;
- if(on&&!gate){
-  gate=h("div",{id:"cs-gate",textContent:"▶ CLICK OR PRESS ANY KEY TO START"});
-  gate.style.cssText="position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.85);color:#ffe600;font-size:1.2em;text-align:center;padding:20px;cursor:pointer";
-  document.body.append(gate);
- }
- if(gate){   // hide a moment late so the click that starts the music can't also press a button underneath
-  clearTimeout(gate._t);
-  if(on)gate.style.display="flex";else gate._t=setTimeout(()=>{gate.style.display="none"},400);
- }
 }
 
 // paths tried in order for each song, in case the folder layout is slightly different
@@ -151,8 +142,10 @@ function loadSong(){
 }
 let fadeT=null,fading=false;   // fading = the volume is easing up after the first unmute, so nothing else should touch it
 // plays the music. If the browser blocks sound, start it silently instead (always allowed)
-// and show the click-to-start cover; the first click then just unmutes, so there's no loading delay
+// and show the small hint; the first click then just unmutes, so there's no loading delay
+let dead=false;   // true when every song failed to load: stop retrying (and stop re-showing the hint) until the player asks
 function playNow(){
+ if(dead)return;
  if(!fading)music.volume=cfg.musicVol;
  const p=music.play();
  if(p&&p.catch)p.catch(e=>{if(e&&e.name==="NotAllowedError")muteStart()});
@@ -174,9 +167,7 @@ function fadeIn(){   // eases the volume up over about a second instead of jumpi
 // runs on a real click, tap, key press or controller button: turns the sound on
 function unmute(){
  if(!cfg.music)return;
- // a real click or key press happened, so the cover always clears shortly after (even if the song is slow to load).
- // If the browser still blocks the sound, muteStart() below puts it back.
- if(gate&&gate.style.display!=="none"){clearTimeout(gate._t);gate._t=setTimeout(()=>{gate.style.display="none"},300)}
+ if(dead)return;   // nothing to unmute: every song failed to load
  const wasMuted=music.muted;
  if(wasMuted){fading=true;music.volume=0}
  else if(!fading)music.volume=cfg.musicVol;
@@ -185,10 +176,11 @@ function unmute(){
  if(p&&p.then)p.then(()=>{hint(false);stopGestureWatch();if(wasMuted)fadeIn()}).catch(e=>{
   fading=false;
   if(e&&e.name==="NotAllowedError"){music.muted=true;muteStart()}   // the browser really is blocking sound
-  else{music.volume=cfg.musicVol;hint(false)}                         // missing / broken file: never bring the cover back
+  else{music.volume=cfg.musicVol;hint(false)}                         // missing / broken file: never bring the hint back
  });
 }
-function goSong(d){   // d = 1 for next, -1 for previous
+function goSong(d,byPlayer){   // d = 1 for next, -1 for previous. byPlayer = the player pressed it (so try again even if all songs failed before)
+ if(byPlayer){dead=false;failed=0}
  pos+=d;
  if(pos>=plOrder.length){pos=0;if(SHUFFLE_SONGS)plOrder=shuffle(plOrder)}
  if(pos<0)pos=plOrder.length-1;
@@ -196,6 +188,7 @@ function goSong(d){   // d = 1 for next, -1 for previous
  if(cfg.music)playNow();
 }
 function pickSong(i){   // jump straight to a song from the dropdown
+ dead=false;failed=0;
  pos=Math.max(0,plOrder.indexOf(i));
  loadSong();cfg.music=true;commit();
  playNow();
@@ -205,7 +198,7 @@ music.addEventListener("ended",()=>{failed=0;goSong(1)});   // song finished: pl
 music.addEventListener("playing",()=>{
  const t=$("cs-mt"),o=t&&t.options[plOrder[pos]];
  if(o)o.textContent=PLAYLIST[plOrder[pos]].title;
- if(music.muted)return;   // silent start: keep the cover and the click listeners until the sound is really on
+ if(music.muted)return;   // silent start: keep the hint and the click listeners until the sound is really on
  failed=0;stopGestureWatch();hint(false);
 });
 // a missing or broken file: try the other likely locations, then mark it in the menu and skip to the next song
@@ -220,17 +213,18 @@ music.addEventListener("error",()=>{
  const c=music.error?music.error.code:0;
  const why=c===4?"not found / unsupported":c===2?"network error":c===3?"decode error":"error";
  console.warn("Music failed ("+why+"). Last address tried:",music.src);
- hint(false);   // never leave the click-to-start cover up when the music file can't load
+ hint(false);   // never leave the music hint up when the music file can't load
  const t=$("cs-mt"),o=t&&t.options[plOrder[pos]];
  if(o)o.textContent="ERROR: "+song.title+" ("+why+")";
  failed++;
- if(PLAYLIST.length>1&&failed<PLAYLIST.length)goSong(1);
+ if(failed>=PLAYLIST.length){dead=true;return}   // every song failed: give up quietly
+ if(PLAYLIST.length>1)goSong(1);
 });
 
 // safe to call at any time (no click needed): starts, or stops, the music to match the Music setting
 function startMusic(){
  if(!fading)music.volume=cfg.musicVol;
- if(!cfg.music){music.pause();music.muted=false;fading=false;hint(false);return}
+ if(!cfg.music){music.pause();music.muted=false;fading=false;hint(false);dead=false;failed=0;return}   // turning music off also clears "all songs failed", so turning it on retries
  if(music.paused)playNow();
 }
 
@@ -252,7 +246,7 @@ if("mediaSession" in navigator){
  const set=(a,f)=>{try{navigator.mediaSession.setActionHandler(a,f)}catch(e){}};
  set("play",()=>{cfg.music=true;commit()});
  set("pause",()=>{cfg.music=false;commit()});
- if(PLAYLIST.length>1){set("nexttrack",()=>goSong(1));set("previoustrack",()=>goSong(-1))}
+ if(PLAYLIST.length>1){set("nexttrack",()=>goSong(1,true));set("previoustrack",()=>goSong(-1,true))}
 }
 
 loadSong();
@@ -397,9 +391,9 @@ function closeSettings(){ov.hidden=true;paused=false;if($("game").classList.cont
 // mini music player, bottom left of the screen (visible on home, quiz and results)
 let lastVol=.5;   // volume to return to when un-muting
 function buildPlayer(){
- const prev=h("button",{className:"cs-btn",textContent:"⏮",title:"Previous song (P)","aria-label":"Previous song",onclick:()=>goSong(-1)});
+ const prev=h("button",{className:"cs-btn",textContent:"⏮",title:"Previous song (P)","aria-label":"Previous song",onclick:()=>goSong(-1,true)});
  const play=h("button",{className:"cs-btn",title:"Play / pause music (M)",onclick:()=>{cfg.music=!cfg.music;commit()}});
- const next=h("button",{className:"cs-btn",textContent:"⏭",title:"Next song (N)","aria-label":"Next song",onclick:()=>goSong(1)});
+ const next=h("button",{className:"cs-btn",textContent:"⏭",title:"Next song (N)","aria-label":"Next song",onclick:()=>goSong(1,true)});
  const mute=h("button",{className:"cs-btn",title:"Mute / unmute","aria-label":"Mute or unmute music",onclick:()=>{cfg.musicVol=cfg.musicVol>0?0:(lastVol||.5);commit()}});
  const ttl=h("select",{id:"cs-mt",title:"Choose song",onchange:()=>{pickSong(+ttl.value);ttl.blur()}});   // blur so keys 1-4 keep working in the quiz
  PLAYLIST.forEach((s,i)=>ttl.append(h("option",{value:i,textContent:s.title})));
@@ -555,6 +549,8 @@ function move(dir){
  if(best){best.focus();best.scrollIntoView({block:"nearest"});beep(300,.04)}
 }
 addEventListener("pointerdown",()=>setIn("kbm"),true);
+// Space on a button fires its click on key RELEASE in some browsers: while the pop-up keyboard is open, a Space key-up must never press DONE
+addEventListener("keyup",e=>{if(oskOpen()&&e.key===" ")e.preventDefault()},true);
 addEventListener("keydown",e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  setIn("kbm");
@@ -576,8 +572,8 @@ addEventListener("keydown",e=>{
  if(typing||tag==="SELECT")return;
  const k=e.key.toLowerCase();
  if(k==="m"){cfg.music=!cfg.music;commit();return}
- if(k==="n"){goSong(1);return}
- if(k==="p"){goSong(-1);return}
+ if(k==="n"){goSong(1,true);return}
+ if(k==="p"){goSong(-1,true);return}
  if(k==="+"||k==="="){cfg.musicVol=Math.min(1,+(cfg.musicVol+.1).toFixed(2));commit();return}
  if(k==="-"){cfg.musicVol=Math.max(0,+(cfg.musicVol-.1).toFixed(2));commit();return}
  if(k==="s"&&!open){openSettings();return}
@@ -622,8 +618,8 @@ function press(k){
   return;
  }
  if(k==="lt"||k==="rt"){cfg.musicVol=Math.min(1,Math.max(0,+(cfg.musicVol+(k==="rt"?.1:-.1)).toFixed(2)));commit();return}   // triggers = music volume
- if(k==="lb")return goSong(-1);   // shoulder buttons change song on any other screen
- if(k==="rb")return goSong(1);
+ if(k==="lb")return goSong(-1,true);   // shoulder buttons change song on any other screen
+ if(k==="rb")return goSong(1,true);
  const open=!!ov&&!ov.hidden;
  if(k==="select")return open?closeSettings():openSettings();
  if(open){
@@ -829,7 +825,9 @@ const LKEY="cyberquiz-scores";
 function localScores(){try{return JSON.parse(localStorage.getItem(LKEY)||"[]")}catch(e){return[]}}
 async function saveScore(){
  const rec={name,score,level,at:Date.now()};myLast=rec;
- if(db){try{await db.collection("scores").add(rec);return"db"}catch(e){}}
+ if(db){   // online leaderboard, but never wait more than 8 seconds for it: fall back to saving on this device
+  try{await Promise.race([db.collection("scores").add(rec),new Promise((_,no)=>setTimeout(()=>no(new Error("timeout")),8000))]);return"db"}catch(e){}
+ }
  try{const l=localScores();l.push(rec);l.sort((a,b)=>b.score-a.score);localStorage.setItem(LKEY,JSON.stringify(l.slice(0,20)));return"local"}catch(e){return null}
 }
 function render(list,note){
@@ -858,4 +856,11 @@ focusMain("start");
 if(typeof BANK==="undefined")$("smsg").textContent="QUESTIONS FAILED TO LOAD - CHECK QUESTIONS.JS";   // warn straight away if questions.js is broken
 startPoll();addEventListener("gamepadconnected",startPoll);
 render(localScores(),"LOADING...");
-(async()=>{try{db=await claude.use("db")}catch(e){db=null}loadBoard()})();
+// the shared online leaderboard only exists when the page runs inside Claude; anywhere else (a normal repo/site) it stays on this device.
+(async()=>{
+ try{
+  if(typeof claude!=="undefined"&&claude&&typeof claude.use==="function")
+   db=await Promise.race([claude.use("db"),new Promise((_,no)=>setTimeout(()=>no(new Error("timeout")),5000))]);
+ }catch(e){db=null}
+ loadBoard();
+})();
