@@ -121,9 +121,8 @@ function updateTitle(){
  }
 }
 
-// shows a small hint in the music player while the browser is blocking sound.
-// IMPORTANT: this must never cover the page (an old full-screen cover blocked the PLAY button).
-// The first click, tap, key press or controller button anywhere turns the sound on AND still reaches whatever was clicked.
+// Small hint inside the music player while the browser is blocking sound.
+// IMPORTANT: this never covers the page, so it can never block the PLAY button.
 function hint(on){
  blocked=on;const el=$("cs-hint");if(el)el.hidden=!on;
 }
@@ -141,9 +140,10 @@ function loadSong(){
  updateTitle();
 }
 let fadeT=null,fading=false;   // fading = the volume is easing up after the first unmute, so nothing else should touch it
-// plays the music. If the browser blocks sound, start it silently instead (always allowed)
-// and show the small hint; the first click then just unmutes, so there's no loading delay
 let dead=false;   // true when every song failed to load: stop retrying (and stop re-showing the hint) until the player asks
+
+// AUTOPLAY, STEP 1: try to play with sound. If the browser refuses, start SILENTLY instead
+// (muted playback is always allowed) and show the small hint in the player.
 function playNow(){
  if(dead)return;
  if(!fading)music.volume=cfg.musicVol;
@@ -164,7 +164,8 @@ function fadeIn(){   // eases the volume up over about a second instead of jumpi
   else music.volume=v;
  },60);
 }
-// runs on a real click, tap, key press or controller button: turns the sound on
+// AUTOPLAY, STEP 2: runs on the first real click, tap, key press or controller button and turns the sound on.
+// It only listens: it never cancels or stops the event, so PLAY (and every other button) still gets its click.
 function unmute(){
  if(!cfg.music)return;
  if(dead)return;   // nothing to unmute: every song failed to load
@@ -198,7 +199,7 @@ music.addEventListener("ended",()=>{failed=0;goSong(1)});   // song finished: pl
 music.addEventListener("playing",()=>{
  const t=$("cs-mt"),o=t&&t.options[plOrder[pos]];
  if(o)o.textContent=PLAYLIST[plOrder[pos]].title;
- if(music.muted)return;   // silent start: keep the hint and the click listeners until the sound is really on
+ if(music.muted)return;   // silent start: keep the hint and the gesture listeners until the sound is really on
  failed=0;stopGestureWatch();hint(false);
 });
 // a missing or broken file: try the other likely locations, then mark it in the menu and skip to the next song
@@ -228,17 +229,20 @@ function startMusic(){
  if(music.paused)playNow();
 }
 
-// Browsers only allow sound after the player does something. So the music is started as early as possible
-// (silently if needed), and the first click, tap, key press or controller button turns the sound on.
+// AUTOPLAY, STEP 3: the gesture watch.
+// Passive + capture listeners: they run first, but only to unmute. They never call preventDefault or
+// stopPropagation, so the click or key press still reaches whatever the player pressed (like PLAY).
 const GESTURES=["pointerdown","mousedown","pointerup","touchstart","touchend","keydown","click"];
-function stopGestureWatch(){GESTURES.forEach(ev=>removeEventListener(ev,unmute,true))}
-GESTURES.forEach(ev=>addEventListener(ev,unmute,true));
+const MODS=["Shift","Control","Alt","Meta","CapsLock","Tab"];   // pressing only these doesn't count as a real gesture
+const gestureHandler=e=>{if(e.type==="keydown"&&MODS.includes(e.key))return;unmute()};
+const GOPT={capture:true,passive:true};
+function stopGestureWatch(){GESTURES.forEach(ev=>removeEventListener(ev,gestureHandler,GOPT))}
+GESTURES.forEach(ev=>addEventListener(ev,gestureHandler,GOPT));
 // retry whenever the page could have been blocked or paused: tab comes back, page fully loaded, back/forward cache
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)startMusic()});
 addEventListener("load",startMusic);
 addEventListener("pageshow",startMusic);
 addEventListener("DOMContentLoaded",startMusic);
-addEventListener("focus",startMusic);
 music.addEventListener("canplay",()=>{if(cfg.music&&music.paused)playNow()});   // start the moment the file is ready
 
 // song name + media keys in the operating system's media controls
