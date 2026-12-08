@@ -748,6 +748,8 @@ function pickRound(pool){
  return picks;
 }
 function start(){
+ // if questions.js is broken or missing, say so on screen instead of silently doing nothing
+ if(typeof BANK==="undefined"||!BANK[level]||!BANK[level].length){$("smsg").textContent="QUESTIONS FAILED TO LOAD - CHECK QUESTIONS.JS";return}
  clearInterval(timer);clearTimeout(nextT);nextT=null;nextFn=null;
  const pool=BANK[level];
  TIME=cfg.time;ROUND=cfg.round;paused=false;
@@ -853,6 +855,7 @@ function loadBoard(){
 buildSettings();
 updateLegend();   // fill in the control hints on every screen
 focusMain("start");
+if(typeof BANK==="undefined")$("smsg").textContent="QUESTIONS FAILED TO LOAD - CHECK QUESTIONS.JS";   // warn straight away if questions.js is broken
 startPoll();addEventListener("gamepadconnected",startPoll);
 render(localScores(),"LOADING...");
 (async()=>{try{db=await claude.use("db")}catch(e){db=null}loadBoard()})();
