@@ -15,7 +15,10 @@ function focusMain(id){
  if(id==="start"){
   if(!$("nm").value.trim()&&lastIn!=="pad"&&matchMedia("(hover:hover)").matches)$("nm").focus();
   else $("play").focus();
- }else if(id==="end")$("again").focus();
+ }else if(id==="end"){
+  // a short delay, so a Space key-release from skipping the last question can't also press PLAY AGAIN
+  setTimeout(()=>{if(!$("end").classList.contains("hide")&&!oskOpen()&&!(ov&&!ov.hidden))$("again").focus()},500);
+ }
  else if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
 }
 
@@ -171,12 +174,19 @@ function fadeIn(){   // eases the volume up over about a second instead of jumpi
 // runs on a real click, tap, key press or controller button: turns the sound on
 function unmute(){
  if(!cfg.music)return;
+ // a real click or key press happened, so the cover always clears shortly after (even if the song is slow to load).
+ // If the browser still blocks the sound, muteStart() below puts it back.
+ if(gate&&gate.style.display!=="none"){clearTimeout(gate._t);gate._t=setTimeout(()=>{gate.style.display="none"},300)}
  const wasMuted=music.muted;
  if(wasMuted){fading=true;music.volume=0}
  else if(!fading)music.volume=cfg.musicVol;
  music.muted=false;
  const p=music.play();
- if(p&&p.then)p.then(()=>{hint(false);stopGestureWatch();if(wasMuted)fadeIn()}).catch(()=>{fading=false;music.muted=true;muteStart()});
+ if(p&&p.then)p.then(()=>{hint(false);stopGestureWatch();if(wasMuted)fadeIn()}).catch(e=>{
+  fading=false;
+  if(e&&e.name==="NotAllowedError"){music.muted=true;muteStart()}   // the browser really is blocking sound
+  else{music.volume=cfg.musicVol;hint(false)}                         // missing / broken file: never bring the cover back
+ });
 }
 function goSong(d){   // d = 1 for next, -1 for previous
  pos+=d;
@@ -337,7 +347,9 @@ const STYLE=`
 #cs-mv{width:120px;min-width:80px;height:28px;accent-color:var(--b,#ff2ec4);cursor:pointer}
 #cs-vp{min-width:3.2em;text-align:right;color:var(--c,#ffe600)}
 .cs-d summary{cursor:pointer;color:var(--b,#ff2ec4);margin:18px 0 6px;border-bottom:2px dashed var(--b,#ff2ec4);padding-bottom:4px}
-.cs-d summary:focus-visible{outline:4px solid var(--c,#ffe600);outline-offset:3px}
+.cs-d summary:focus-visible,.cs-d summary:focus{outline:4px solid var(--c,#ffe600);outline-offset:3px}
+.cs-cd{border:3px solid var(--a,#22f0ff);border-radius:var(--r,0);padding:0 10px 10px;margin-top:18px}
+.cs-cd>summary{margin:10px 0 6px}
 .cs-pb[hidden]{display:none}
 #cs-hint{flex:1 1 100%;color:var(--c,#ffe600);font-size:.9em;line-height:1.5}
 #cs-hint[hidden]{display:none}
@@ -491,15 +503,17 @@ const pn=h("div",{id:"cs-pn",role:"dialog","aria-modal":"true","aria-label":"Set
   tog("Keyboard shortcuts","kbd"),
   ctlTable(KB_CONTROLS,["WHAT","KEYS"]),
   h("p",{textContent:"MOUSE / TOUCH: click or tap anything. Tap the ⌨ button beside the name box for a pop-up keyboard."}),
-  sec("🎮 CONTROLLER (OPTIONAL)"),
-  tog("Controller controls","pad"),
-  padBox=h("div",{className:"cs-pb"},
-   tog("Controller vibration","rumble"),
-   h("div",{className:"cs-r"},h("button",{className:"cs-btn",textContent:"TEST VIBRATION",onclick:()=>buzz()}),padLast=h("span",{className:"cs-pt",textContent:"NONE FOUND - PRESS A BUTTON"})),
-   h("details",{className:"cs-d"},
-    h("summary",{textContent:"BUTTON GUIDE"}),
-    ctlTable(PAD_CONTROLS,["WHAT","BUTTON"]),
-    h("p",{textContent:"BUTTONS: A = bottom (✕ on PlayStation), B = right (○), X = left (□), Y = top (△). In the quiz the four answers are matched to A, B, X, Y in the order they appear."}))),
+  // controller settings live in their own optional dropdown, closed by default
+  h("details",{className:"cs-d cs-cd"},
+   h("summary",{textContent:"🎮 CONTROLLER (OPTIONAL) - OPEN"}),
+   tog("Controller controls","pad"),
+   padBox=h("div",{className:"cs-pb"},
+    tog("Controller vibration","rumble"),
+    h("div",{className:"cs-r"},h("button",{className:"cs-btn",textContent:"TEST VIBRATION",onclick:()=>buzz()}),padLast=h("span",{className:"cs-pt",textContent:"NONE FOUND - PRESS A BUTTON"})),
+    h("details",{className:"cs-d"},
+     h("summary",{textContent:"BUTTON GUIDE"}),
+     ctlTable(PAD_CONTROLS,["WHAT","BUTTON"]),
+     h("p",{textContent:"BUTTONS: A = bottom (✕ on PlayStation), B = right (○), X = left (□), Y = top (△). In the quiz the four answers are matched to A, B, X, Y in the order they appear."})))),
   sec("🕹 GAMEPLAY (next game)"),
   sel("Difficulty","diff",[["ramp","RAMP UP"],[1,"EASY"],[2,"MEDIUM"],[3,"HARD"]]),
   sel("Seconds per question","time",[[10,"10"],[15,"15"],[20,"20"],[30,"30"]]),
@@ -525,7 +539,7 @@ function visible(e){return !e.disabled&&!!(e.offsetWidth||e.offsetHeight||e.getC
 function move(dir){
  if(oskOpen())return oskMove(dir);
  const scope=ov&&!ov.hidden?ov:document;
- const items=[...scope.querySelectorAll("button,input,select")].filter(visible);
+ const items=[...scope.querySelectorAll("button,input,select,summary")].filter(visible);   // summary = the dropdown headers
  const cur=document.activeElement;
  if(!items.includes(cur)){
   // nothing focused yet: start on the main button of the current screen (PLAY / PLAY AGAIN)
@@ -568,7 +582,7 @@ addEventListener("keydown",e=>{
  if(k==="-"){cfg.musicVol=Math.max(0,+(cfg.musicVol-.1).toFixed(2));commit();return}
  if(k==="s"&&!open){openSettings();return}
  const d={arrowup:"up",arrowdown:"down",arrowleft:"left",arrowright:"right"}[k];
- if(d&&(tag==="BUTTON"||tag==="BODY")){e.preventDefault();move(d);return}
+ if(d&&(tag==="BUTTON"||tag==="BODY"||tag==="SUMMARY")){e.preventDefault();move(d);return}
  if(open)return;
  if(!$("start").classList.contains("hide")){
   const n=+e.key;
@@ -589,9 +603,9 @@ addEventListener("keydown",e=>{
 // ================= CONTROLLER =================
 const PADMAP={a:0,b:1,x:2,y:3,lb:4,rb:5,lt:6,rt:7,select:8,start:9,up:12,down:13,left:14,right:15};
 let prevPad={},holdPad={},padRef=null,polling=false;
-// A button: press a button, step a drop-down list to its next option, otherwise move on
+// A button: press a button, open/close a dropdown header, step a drop-down list to its next option, otherwise move on
 function padA(a){
- if(a&&a.tagName==="BUTTON"){a.click();return}
+ if(a&&(a.tagName==="BUTTON"||a.tagName==="SUMMARY")){a.click();return}
  if(a&&a.tagName==="SELECT"){a.selectedIndex=(a.selectedIndex+1)%a.options.length;a.dispatchEvent(new Event("change",{bubbles:true}));return}
  move("down");
 }
@@ -647,7 +661,7 @@ function poll(){   // only runs while a controller is connected
   setIn("kbm");return;
  }
  padRef=gp;if(padTag)padTag.hidden=false;document.body.classList.add("cs-padmode");
- if(padLast&&padLast.dataset.s!=="on"){padLast.textContent=gp.mapping==="standard"?"CONNECTED - PRESS A BUTTON":"CONNECTED (UNUSUAL LAYOUT, BUTTONS MAY DIFFER)";padLast.dataset.s="on";const d=document.querySelector(".cs-d");if(d)d.open=true}   // a controller was found: show its button guide
+ if(padLast&&padLast.dataset.s!=="on"){padLast.textContent=gp.mapping==="standard"?"CONNECTED - PRESS A BUTTON":"CONNECTED (UNUSUAL LAYOUT, BUTTONS MAY DIFFER)";padLast.dataset.s="on"}
  const ax=gp.axes||[],cur={},now=performance.now();
  for(const k in PADMAP)cur[k]=!!(gp.buttons[PADMAP[k]]&&gp.buttons[PADMAP[k]].pressed);
  const sx=ax[0]||0,sy=ax[1]||0,horiz=Math.abs(sx)>=Math.abs(sy);   // stick: only the stronger direction counts, so diagonals don't double-move
