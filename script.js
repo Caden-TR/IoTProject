@@ -28,11 +28,11 @@ function setIn(m){if(lastIn===m)return;lastIn=m;document.body.classList.toggle("
 function legendText(){
  const pad=lastIn==="pad",g=!$("game").classList.contains("hide"),e=!$("end").classList.contains("hide");
  if(pad){
-  if(g)return "A/B/X/Y = 1ST/2ND/3RD/4TH ANSWER · START = SKIP THE WAIT · SELECT = SETTINGS · LB/RB = SONG";
+  if(g)return "A/B/X/Y = 1ST/2ND/3RD/4TH ANSWER · START = SKIP THE WAIT · SELECT = SETTINGS (QUIT THERE) · LB/RB = SONG";
   if(e)return "START OR B = KEEP NAME & PLAY AGAIN · X = NEW NAME · SELECT = SETTINGS · LB/RB = SONG";
   return "D-PAD = MOVE · A = PRESS · Y = TYPE YOUR NAME · START = PLAY · SELECT = SETTINGS · LB/RB = SONG";
  }
- if(g)return "CLICK OR KEYS 1-4 = ANSWER · SPACE OR TAP THE MESSAGE = SKIP THE WAIT · ESC = SETTINGS";
+ if(g)return "CLICK OR KEYS 1-4 = ANSWER · SPACE OR TAP THE MESSAGE = SKIP THE WAIT · Q = MENU · ESC = SETTINGS";
  if(e)return "ENTER = KEEP NAME & PLAY AGAIN · R = NEW NAME · ESC = SETTINGS";
  return "TYPE YOUR NAME OR CLICK ⌨ FOR A POP-UP KEYBOARD · 1-3 = LEVEL · ENTER = PLAY · ESC = SETTINGS";
 }
@@ -107,6 +107,7 @@ if(SHUFFLE_SONGS)plOrder=shuffle(plOrder);
 
 const music=new Audio();
 music.preload="auto";
+music.autoplay=true;              // ask the browser to start as soon as the file is ready
 music.volume=cfg.musicVol;
 music.loop=PLAYLIST.length===1;   // a single song just repeats itself
 
@@ -296,6 +297,7 @@ const KB_CONTROLS=[
  ["Press the highlighted button","Enter"],
  ["Answer a question","1 2 3 4"],
  ["Skip the wait after an answer","Space, Enter or tap the message"],
+ ["Back to menu (during a quiz)","Q"],
  ["Start the game","Enter (name box or anywhere on the start screen)"],
  ["Choose level","1 2 3 (start screen)"],
  ["Keep name & play again / new name","Enter / R (results screen)"],
@@ -311,6 +313,7 @@ const PAD_CONTROLS=[
  ["Press the highlighted button","A"],
  ["Answer a question","A B X Y"],
  ["Skip the wait after an answer","Start"],
+ ["Quit quiz to menu","Select (settings), then QUIT QUIZ"],
  ["Start the game","Start"],
  ["Type your name","Y (or A on the box) opens the pop-up keyboard"],
  ["Pop-up keyboard: type / delete / space","A / B or LB (hold to repeat) / Y or RB"],
@@ -349,8 +352,11 @@ const STYLE=`
 .cs-cd{border:3px solid var(--a,#22f0ff);border-radius:var(--r,0);padding:0 10px 10px;margin-top:18px}
 .cs-cd>summary{margin:10px 0 6px}
 .cs-pb[hidden]{display:none}
+.cs-r[hidden]{display:none}
 #cs-hint{flex:1 1 100%;color:var(--c,#ffe600);font-size:.9em;line-height:1.5}
 #cs-hint[hidden]{display:none}
+@keyframes csp{50%{opacity:.35}}
+#cs-hint:not([hidden]){animation:csp 1.2s infinite}
 #cs-ov{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.85);overflow:auto;padding:14px}
 #cs-ov[hidden]{display:none}
 #cs-pn{max-width:540px;margin:0 auto;background:var(--panel,#170a3d);border:var(--bw,4px) solid var(--a,#22f0ff);border-radius:var(--r,0);padding:16px;color:var(--ink,#f4f0ff);line-height:1.7}
@@ -486,8 +492,12 @@ function buildSettings(){
  document.head.append(h("style",{textContent:STYLE}));
  gear=h("button",{id:"cs-gear",className:"cs-btn",textContent:"⚙",title:"Settings (Esc)","aria-label":"Settings",onclick:openSettings});
  padTag=h("span",{id:"cs-pad",textContent:"🎮 CONTROLLER",hidden:true});
-const pn=h("div",{id:"cs-pn",role:"dialog","aria-modal":"true","aria-label":"Settings"},
+ // quit-to-menu row: only visible while a quiz is running, and needs a second press to confirm
+ const quitRow=confirmBtn("✖ QUIT QUIZ TO MENU",()=>{closeSettings();quitGame()});
+ rowsRefresh.push(()=>{quitRow.hidden=$("game").classList.contains("hide")});
+ const pn=h("div",{id:"cs-pn",role:"dialog","aria-modal":"true","aria-label":"Settings"},
   h("h2",{textContent:"⚙ SETTINGS"}),
+  quitRow,
   sec("🔊 SOUND"),
   tog("Music","music"),
   sld("Music volume","musicVol"),
@@ -594,6 +604,7 @@ addEventListener("keydown",e=>{
   if((e.key==="Enter"||e.key===" ")&&tag==="BODY"){e.preventDefault();$("again").click();return}
  }
  if(!$("game").classList.contains("hide")){
+  if(k==="q"){quitGame();return}                                           // Q = back to menu
   const n=+e.key;
   if(n>=1&&n<=4&&!locked&&$("ans").children[n-1])$("ans").children[n-1].click();
   if((e.key===" "||e.key==="Enter")&&locked){e.preventDefault();skipWait()}   // skip the pause after an answer
@@ -716,6 +727,14 @@ $("again").onclick=()=>{eggStop();show("start")};   // keep name: the box still 
 $("newname").onclick=()=>{eggStop();$("nm").value="";$("smsg").textContent="";show("start")};
 $("kb").onclick=()=>openOSK(false);
 $("gmsg").onclick=()=>skipWait();   // tap the message to skip the pause after an answer
+
+// leave the quiz and go back to the start screen (the unfinished game is not scored)
+function quitGame(){
+ clearInterval(timer);clearTimeout(nextT);nextT=null;nextFn=null;
+ locked=false;paused=false;
+ eggStop();show("start");
+}
+if($("quit"))$("quit").onclick=quitGame;   // the guard means a missing button can never stop the rest of the script
 
 // ================= GAME =================
 function seenGet(){try{return JSON.parse(localStorage.getItem("cyberquiz-seen-"+level)||"[]")}catch(e){return[]}}
