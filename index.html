@@ -43,8 +43,6 @@ body.cs-usepad .ans button:not(.right):not(.wrong)::before{content:attr(data-p)}
 .ans button.wrong::before{content:"✗ "}
 .msg{min-height:24px;font-size:.9em;margin-top:14px;color:var(--a);line-height:1.8}
 #gmsg{cursor:pointer}
-<div id="gmsg" class="msg" role="status" aria-live="polite"></div>
-<button id="quit" class="go alt" type="button">✖ BACK TO MENU</button>
 table{width:100%;border-collapse:collapse;font-size:.9em}
 th{color:var(--b);text-align:left;padding:6px 4px}
 td{padding:8px 4px;border-top:2px dashed var(--b)}
@@ -68,6 +66,7 @@ tr.me td{color:var(--c)}
 .re{color:var(--a)}
 @keyframes pop{50%{transform:scale(1.06)}}
 @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.ans button.in{animation:slideIn .3s ease-out both;animation-delay:calc(var(--i,0)*70ms)}   /* keep BEFORE the pop rule so pop wins when an answer is picked */
 .ans button.pop{animation:pop .25s}
 #game.shake{animation:shake .4s}
 @media (prefers-reduced-motion:reduce){.ans button.pop,#game.shake{animation:none}}
@@ -82,6 +81,45 @@ tr.me td{color:var(--c)}
 .stats{text-align:center;color:var(--a);font-size:.9em;margin:6px 0 10px;line-height:1.9;white-space:pre-line}
 #tm.low{color:var(--bad)}
 .bar i.low{background:var(--bad)}
+
+/* ---------- Leaderboard filter tabs ---------- */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.tabs .tab{flex:1 1 0;min-width:70px;text-align:center;padding:10px 4px;font-size:.8em;border-width:3px}
+
+/* ---------- TRANSITIONS & ANIMATIONS ---------- */
+/* keyframes with only a "from" step animate back to whatever the element normally looks like */
+@keyframes screenIn{from{opacity:0;transform:translateY(16px) scale(.98)}}
+@keyframes slideIn{from{opacity:0;transform:translateX(-18px)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}}
+@keyframes floaty{50%{transform:translateY(-6px)}}
+@keyframes glowPulse{50%{filter:brightness(1.3)}}
+@keyframes ctaPulse{50%{box-shadow:0 0 18px var(--good)}}
+@keyframes lowPulse{50%{opacity:.45}}
+@keyframes bump{40%{transform:scale(1.35)}}
+@keyframes hit{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+@keyframes bigPop{from{opacity:0;transform:scale(.4)}60%{transform:scale(1.15)}}
+
+.enter{animation:screenIn .35s ease-out}                      /* every screen change */
+.logo{animation:floaty 3s ease-in-out infinite}
+h1{animation:glowPulse 3.5s ease-in-out infinite}
+#play{animation:ctaPulse 2s ease-in-out infinite}
+#play:hover,#play:focus-visible{animation:none}
+.q.qin{animation:slideIn .3s ease-out both}                    /* each new question */
+.msg.flash{animation:fadeUp .3s ease-out}                      /* feedback message after an answer */
+.bump{animation:bump .35s}                                     /* score goes up */
+.hit{animation:hit .4s}                                        /* a life is lost */
+#tm.low,.bar i.low{animation:lowPulse .6s ease-in-out infinite}
+#end:not(.hide) .big{animation:bigPop .6s ease-out}            /* results score pops in */
+.rv{animation:slideIn .35s ease-out both;animation-delay:calc(var(--i,0)*80ms)}
+#lb:not(.still) tr{animation:fadeUp .3s ease-out both;animation-delay:calc(var(--i,0)*45ms)}
+
+/* smooth hover, press and theme-change transitions */
+button{transition:background-color .15s,color .15s,border-color .15s,transform .12s}
+.box,input{transition:background-color .3s,border-color .3s,color .3s,box-shadow .3s}
+html,body{transition:background-color .3s,color .3s}
+.ages button:hover,.ans button:hover:not(:disabled),.go:hover:not(:disabled),.tabs .tab:hover{transform:translateY(-2px)}
+.ages button:active,.ans button:active:not(:disabled),.go:active:not(:disabled),.tabs .tab:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* ---------- COLOUR THEMES (chosen in Settings) ---------- */
 :root[data-theme="sunset"]{
@@ -146,6 +184,7 @@ color-scheme:light;
     <p id="q" class="q"></p>
     <div id="ans" class="ans"></div>
     <div id="gmsg" class="msg" role="status" aria-live="polite"></div>
+    <button id="quit" class="go alt" type="button">✖ BACK TO MENU</button>
     <p class="legend note"></p>
   </section>
 
@@ -159,6 +198,7 @@ color-scheme:light;
     <div id="review"></div>
 
     <h2 style="margin-top:22px">🏆 LEADERBOARD</h2>
+    <div id="lbtabs" class="tabs" role="group" aria-label="Leaderboard filter"></div>
     <table>
       <thead><tr><th>#</th><th>NAME</th><th>AGE</th><th>SCORE</th></tr></thead>
       <tbody id="lb"></tbody>
@@ -166,8 +206,8 @@ color-scheme:light;
     <p id="lbnote" class="note"></p>
 
     <p id="keepq" class="msg"></p>
-    <button id="again" class="go" type="button">▶ KEEP NAME &amp; PLAY AGAIN</button>
-    <button id="newname" class="go alt" type="button">NEW NAME</button>
+    <button id="again" class="go" type="button">▶ PLAY AGAIN</button>
+    <button id="menu" class="go alt" type="button">☰ MAIN MENU</button>
     <p class="legend note"></p>
   </section>
 
