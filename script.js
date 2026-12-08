@@ -29,11 +29,11 @@ function legendText(){
  const pad=lastIn==="pad",g=!$("game").classList.contains("hide"),e=!$("end").classList.contains("hide");
  if(pad){
   if(g)return "A/B/X/Y = 1ST/2ND/3RD/4TH ANSWER · START = SKIP THE WAIT · SELECT = SETTINGS (QUIT THERE) · LB/RB = SONG";
-  if(e)return "START OR B = KEEP NAME & PLAY AGAIN · X = NEW NAME · SELECT = SETTINGS · LB/RB = SONG";
+  if(e)return "START OR B = KEEP NAME & PLAY AGAIN · X = MAIN MENU · SELECT = SETTINGS · LB/RB = SONG";
   return "D-PAD = MOVE · A = PRESS · Y = TYPE YOUR NAME · START = PLAY · SELECT = SETTINGS · LB/RB = SONG";
  }
  if(g)return "CLICK OR KEYS 1-4 = ANSWER · SPACE OR TAP THE MESSAGE = SKIP THE WAIT · Q = MENU · ESC = SETTINGS";
- if(e)return "ENTER = KEEP NAME & PLAY AGAIN · R = NEW NAME · ESC = SETTINGS";
+ if(e)return "ENTER = KEEP NAME & PLAY AGAIN · R = MAIN MENU · ESC = SETTINGS";
  return "TYPE YOUR NAME OR CLICK ⌨ FOR A POP-UP KEYBOARD · 1-3 = LEVEL · ENTER = PLAY · ESC = SETTINGS";
 }
 function updateLegend(){const t=legendText();document.querySelectorAll(".legend").forEach(el=>{el.textContent=t})}
@@ -300,7 +300,7 @@ const KB_CONTROLS=[
  ["Back to menu (during a quiz)","Q"],
  ["Start the game","Enter (name box or anywhere on the start screen)"],
  ["Choose level","1 2 3 (start screen)"],
- ["Keep name & play again / new name","Enter / R (results screen)"],
+ ["Keep name & play again / Main Menu","Enter / R (results screen)"],
  ["Pop-up keyboard","Type · Backspace · Enter = done · Esc = cancel"],
  ["Change a slider or list","Left / Right"],
  ["Open / close settings","Esc or S"],
@@ -320,7 +320,7 @@ const PAD_CONTROLS=[
  ["Pop-up keyboard: finish / cancel","Start / Select"],
  ["Change a slider or list","D-pad left / right"],
  ["Keep name & play again (results)","Start or B"],
- ["New name (results)","X"],
+ ["Main Menu (results)","X"],
  ["Open settings","Select"],
  ["Close settings","B, Start or Select"],
  ["Next / previous song","RB / LB"],
@@ -600,7 +600,7 @@ addEventListener("keydown",e=>{
   if(e.key==="Enter"&&tag==="BODY"){e.preventDefault();$("play").click();return}
  }
  if(!$("end").classList.contains("hide")){
-  if(k==="r"){$("newname").click();return}                                 // R = new name
+  if(k==="r"){$("newname").click();return}                                 // R = Main Menu
   if((e.key==="Enter"||e.key===" ")&&tag==="BODY"){e.preventDefault();$("again").click();return}
  }
  if(!$("game").classList.contains("hide")){
