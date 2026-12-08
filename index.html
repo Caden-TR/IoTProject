@@ -43,6 +43,8 @@ body.cs-usepad .ans button:not(.right):not(.wrong)::before{content:attr(data-p)}
 .ans button.wrong::before{content:"✗ "}
 .msg{min-height:24px;font-size:.9em;margin-top:14px;color:var(--a);line-height:1.8}
 #gmsg{cursor:pointer}
+<div id="gmsg" class="msg" role="status" aria-live="polite"></div>
+<button id="quit" class="go alt" type="button">✖ BACK TO MENU</button>
 table{width:100%;border-collapse:collapse;font-size:.9em}
 th{color:var(--b);text-align:left;padding:6px 4px}
 td{padding:8px 4px;border-top:2px dashed var(--b)}
