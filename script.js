@@ -8,7 +8,16 @@ let right=0,bestStreak=0,lastSec=-1;   // results stats and low-time warning
 
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 let lastIn="kbm",nextT=null,nextFn=null;   // last input device used, and the pending "next question" timer
-function show(id){["start","game","end"].forEach(s=>$(s).classList.toggle("hide",s!==id));updateLegend()}
+function show(id){["start","game","end"].forEach(s=>$(s).classList.toggle("hide",s!==id));updateLegend();focusMain(id)}
+// puts the focus where the player needs it: name box (desktop, empty name) or PLAY on the start screen, PLAY AGAIN on results
+function focusMain(id){
+ if(oskOpen()||(ov&&!ov.hidden))return;
+ if(id==="start"){
+  if(!$("nm").value.trim()&&lastIn!=="pad"&&matchMedia("(hover:hover)").matches)$("nm").focus();
+  else $("play").focus();
+ }else if(id==="end")$("again").focus();
+ else if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
+}
 
 // ================= CONTROL LEGENDS (the hint line on each screen) =================
 // The hint switches between keyboard/mouse wording and controller wording depending on what was used last.
@@ -17,12 +26,12 @@ function legendText(){
  const pad=lastIn==="pad",g=!$("game").classList.contains("hide"),e=!$("end").classList.contains("hide");
  if(pad){
   if(g)return "A/B/X/Y = 1ST/2ND/3RD/4TH ANSWER · START = SKIP THE WAIT · SELECT = SETTINGS · LB/RB = SONG";
-  if(e)return "START OR B = PLAY AGAIN · SELECT = SETTINGS · LB/RB = SONG";
+  if(e)return "START OR B = KEEP NAME & PLAY AGAIN · X = NEW NAME · SELECT = SETTINGS · LB/RB = SONG";
   return "D-PAD = MOVE · A = PRESS · Y = TYPE YOUR NAME · START = PLAY · SELECT = SETTINGS · LB/RB = SONG";
  }
  if(g)return "CLICK OR KEYS 1-4 = ANSWER · SPACE OR TAP THE MESSAGE = SKIP THE WAIT · ESC = SETTINGS";
- if(e)return "CLICK PLAY AGAIN, OR ARROWS THEN ENTER · ESC = SETTINGS";
- return "TYPE YOUR NAME OR CLICK ⌨ FOR A POP-UP KEYBOARD · ENTER = PLAY · ESC = SETTINGS";
+ if(e)return "ENTER = KEEP NAME & PLAY AGAIN · R = NEW NAME · ESC = SETTINGS";
+ return "TYPE YOUR NAME OR CLICK ⌨ FOR A POP-UP KEYBOARD · 1-3 = LEVEL · ENTER = PLAY · ESC = SETTINGS";
 }
 function updateLegend(){const t=legendText();document.querySelectorAll(".legend").forEach(el=>{el.textContent=t})}
 
@@ -119,7 +128,10 @@ function hint(on){
   gate.style.cssText="position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.85);color:#ffe600;font-size:1.2em;text-align:center;padding:20px;cursor:pointer";
   document.body.append(gate);
  }
- if(gate)gate.style.display=on?"flex":"none";
+ if(gate){   // hide a moment late so the click that starts the music can't also press a button underneath
+  clearTimeout(gate._t);
+  if(on)gate.style.display="flex";else gate._t=setTimeout(()=>{gate.style.display="none"},400);
+ }
 }
 
 // paths tried in order for each song, in case the folder layout is slightly different
@@ -221,6 +233,9 @@ GESTURES.forEach(ev=>addEventListener(ev,unmute,true));
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)startMusic()});
 addEventListener("load",startMusic);
 addEventListener("pageshow",startMusic);
+addEventListener("DOMContentLoaded",startMusic);
+addEventListener("focus",startMusic);
+music.addEventListener("canplay",()=>{if(cfg.music&&music.paused)playNow()});   // start the moment the file is ready
 
 // song name + media keys in the operating system's media controls
 if("mediaSession" in navigator){
@@ -235,7 +250,7 @@ startMusic();   // try to start the moment the game opens
 
 // ================= SETTINGS PANEL (built by script) =================
 const rowsRefresh=[];
-let gear=null,ov=null,padTag=null,mp=null,osk=null,padLast=null;
+let gear=null,ov=null,padTag=null,mp=null,osk=null,padLast=null,padBox=null;
 function h(t,p,...k){
  const e=document.createElement(t);
  if(p)Object.keys(p).forEach(n=>{if(n==="role"||n.indexOf("aria-")===0)e.setAttribute(n,p[n]);else e[n]=p[n]});
@@ -246,6 +261,7 @@ function apply(){
  document.documentElement.dataset.theme=cfg.theme;
  document.documentElement.style.setProperty("--fs",cfg.big?"15px":"");
  startMusic();
+ if(padBox)padBox.hidden=!cfg.pad;   // controller options only show while controller support is on
  startPoll();rowsRefresh.forEach(f=>f());
 }
 
@@ -272,7 +288,9 @@ const KB_CONTROLS=[
  ["Press the highlighted button","Enter"],
  ["Answer a question","1 2 3 4"],
  ["Skip the wait after an answer","Space, Enter or tap the message"],
- ["Start the game","Enter in the name box"],
+ ["Start the game","Enter (name box or anywhere on the start screen)"],
+ ["Choose level","1 2 3 (start screen)"],
+ ["Keep name & play again / new name","Enter / R (results screen)"],
  ["Pop-up keyboard","Type · Backspace · Enter = done · Esc = cancel"],
  ["Change a slider or list","Left / Right"],
  ["Open / close settings","Esc or S"],
@@ -290,7 +308,8 @@ const PAD_CONTROLS=[
  ["Pop-up keyboard: type / delete / space","A / B or LB (hold to repeat) / Y or RB"],
  ["Pop-up keyboard: finish / cancel","Start / Select"],
  ["Change a slider or list","D-pad left / right"],
- ["Play again (results screen)","Start or B"],
+ ["Keep name & play again (results)","Start or B"],
+ ["New name (results)","X"],
  ["Open settings","Select"],
  ["Close settings","B, Start or Select"],
  ["Next / previous song","RB / LB"],
@@ -319,6 +338,7 @@ const STYLE=`
 #cs-vp{min-width:3.2em;text-align:right;color:var(--c,#ffe600)}
 .cs-d summary{cursor:pointer;color:var(--b,#ff2ec4);margin:18px 0 6px;border-bottom:2px dashed var(--b,#ff2ec4);padding-bottom:4px}
 .cs-d summary:focus-visible{outline:4px solid var(--c,#ffe600);outline-offset:3px}
+.cs-pb[hidden]{display:none}
 #cs-hint{flex:1 1 100%;color:var(--c,#ffe600);font-size:.9em;line-height:1.5}
 #cs-hint[hidden]{display:none}
 #cs-ov{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.85);overflow:auto;padding:14px}
@@ -359,7 +379,8 @@ function openSettings(){
  paused=!$("game").classList.contains("hide");
  ov.hidden=false;apply();ov.scrollTop=0;ov.querySelector(".cs-btn").focus();
 }
-function closeSettings(){ov.hidden=true;paused=false;gear.focus()}
+// during a quiz the focus is released, so Space/Enter can't reopen settings by accident
+function closeSettings(){ov.hidden=true;paused=false;if($("game").classList.contains("hide"))gear.focus();else if(document.activeElement)document.activeElement.blur()}
 
 // mini music player, bottom left of the screen (visible on home, quiz and results)
 let lastVol=.5;   // volume to return to when un-muting
@@ -448,6 +469,7 @@ function buildOSK(){
   h("div",{id:"osk-pn",role:"dialog","aria-modal":"true","aria-label":"Pop-up keyboard"},
    h("h2",{textContent:"ENTER YOUR NAME"}),oskDisp,oskCnt,rows,oskLegend));
  document.body.append(osk);
+ osk.onclick=e=>{if(e.target===osk)closeOSK(false)};   // click outside the pop-up keyboard = cancel
 }
 
 function buildSettings(){
@@ -469,13 +491,15 @@ const pn=h("div",{id:"cs-pn",role:"dialog","aria-modal":"true","aria-label":"Set
   tog("Keyboard shortcuts","kbd"),
   ctlTable(KB_CONTROLS,["WHAT","KEYS"]),
   h("p",{textContent:"MOUSE / TOUCH: click or tap anything. Tap the ⌨ button beside the name box for a pop-up keyboard."}),
-  h("details",{className:"cs-d"},
-   h("summary",{textContent:"🎮 CONTROLLER (OPTIONAL)"}),
-   tog("Controller controls","pad"),
+  sec("🎮 CONTROLLER (OPTIONAL)"),
+  tog("Controller controls","pad"),
+  padBox=h("div",{className:"cs-pb"},
    tog("Controller vibration","rumble"),
    h("div",{className:"cs-r"},h("button",{className:"cs-btn",textContent:"TEST VIBRATION",onclick:()=>buzz()}),padLast=h("span",{className:"cs-pt",textContent:"NONE FOUND - PRESS A BUTTON"})),
-   ctlTable(PAD_CONTROLS,["WHAT","BUTTON"]),
-   h("p",{textContent:"BUTTONS: A = bottom (✕ on PlayStation), B = right (○), X = left (□), Y = top (△). In the quiz the four answers are matched to A, B, X, Y in the order they appear."})),
+   h("details",{className:"cs-d"},
+    h("summary",{textContent:"BUTTON GUIDE"}),
+    ctlTable(PAD_CONTROLS,["WHAT","BUTTON"]),
+    h("p",{textContent:"BUTTONS: A = bottom (✕ on PlayStation), B = right (○), X = left (□), Y = top (△). In the quiz the four answers are matched to A, B, X, Y in the order they appear."}))),
   sec("🕹 GAMEPLAY (next game)"),
   sel("Difficulty","diff",[["ramp","RAMP UP"],[1,"EASY"],[2,"MEDIUM"],[3,"HARD"]]),
   sel("Seconds per question","time",[[10,"10"],[15,"15"],[20,"20"],[30,"30"]]),
@@ -520,6 +544,7 @@ addEventListener("pointerdown",()=>setIn("kbm"),true);
 addEventListener("keydown",e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  setIn("kbm");
+ if(e.repeat&&(e.key==="Enter"||e.key===" ")){e.preventDefault();return}   // holding Enter can no longer chain through screens
  if(oskOpen()){   // pop-up keyboard is open: it gets every key
   const k=e.key,d={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right"}[k];
   if(k==="Escape"){e.preventDefault();closeOSK(false);return}
@@ -545,6 +570,15 @@ addEventListener("keydown",e=>{
  const d={arrowup:"up",arrowdown:"down",arrowleft:"left",arrowright:"right"}[k];
  if(d&&(tag==="BUTTON"||tag==="BODY")){e.preventDefault();move(d);return}
  if(open)return;
+ if(!$("start").classList.contains("hide")){
+  const n=+e.key;
+  if(n>=1&&n<=3){$("ages").children[n-1].click();return}                 // 1-3 = choose level
+  if(e.key==="Enter"&&tag==="BODY"){e.preventDefault();$("play").click();return}
+ }
+ if(!$("end").classList.contains("hide")){
+  if(k==="r"){$("newname").click();return}                                 // R = new name
+  if((e.key==="Enter"||e.key===" ")&&tag==="BODY"){e.preventDefault();$("again").click();return}
+ }
  if(!$("game").classList.contains("hide")){
   const n=+e.key;
   if(n>=1&&n<=4&&!locked&&$("ans").children[n-1])$("ans").children[n-1].click();
@@ -598,6 +632,7 @@ function press(k){
  }
  if(k==="start")return(inEnd?$("again"):$("play")).click();
  if(k==="b"&&inEnd)return $("again").click();
+ if(k==="x"&&inEnd)return $("newname").click();
  if(!inEnd&&(k==="y"||(k==="a"&&a===$("nm"))))return openOSK(false);   // Y, or A on the name box, opens the pop-up keyboard
  if(k==="a")return padA(a);
  if(DIRS.includes(k))move(k);
@@ -612,7 +647,7 @@ function poll(){   // only runs while a controller is connected
   setIn("kbm");return;
  }
  padRef=gp;if(padTag)padTag.hidden=false;document.body.classList.add("cs-padmode");
- if(padLast&&padLast.dataset.s!=="on"){padLast.textContent=gp.mapping==="standard"?"CONNECTED - PRESS A BUTTON":"CONNECTED (UNUSUAL LAYOUT, BUTTONS MAY DIFFER)";padLast.dataset.s="on";const d=document.querySelector(".cs-d");if(d)d.open=true}   // a controller was found: show its settings
+ if(padLast&&padLast.dataset.s!=="on"){padLast.textContent=gp.mapping==="standard"?"CONNECTED - PRESS A BUTTON":"CONNECTED (UNUSUAL LAYOUT, BUTTONS MAY DIFFER)";padLast.dataset.s="on";const d=document.querySelector(".cs-d");if(d)d.open=true}   // a controller was found: show its button guide
  const ax=gp.axes||[],cur={},now=performance.now();
  for(const k in PADMAP)cur[k]=!!(gp.buttons[PADMAP[k]]&&gp.buttons[PADMAP[k]].pressed);
  const sx=ax[0]||0,sy=ax[1]||0,horiz=Math.abs(sx)>=Math.abs(sy);   // stick: only the stronger direction counts, so diagonals don't double-move
@@ -639,12 +674,14 @@ function eggStop(){
  if(document.documentElement.dataset.egg){delete document.documentElement.dataset.egg;document.querySelector(".sub").textContent=subText}
 }
 
-// ================= REMEMBER LAST NAME AND LEVEL =================
-const NKEY="cyberquiz-name",VKEY="cyberquiz-level";
+// ================= REMEMBER LAST LEVEL (names are NOT stored) =================
+const VKEY="cyberquiz-level";
 try{
- const n=localStorage.getItem(NKEY);if(n)$("nm").value=n;
+ localStorage.removeItem("cyberquiz-name");   // names are no longer stored between visits
  const v=localStorage.getItem(VKEY);if(v&&LEVELS[v])level=v;
 }catch(e){}
+$("nm").value="";   // a refresh always starts with an empty name box
+addEventListener("pageshow",e=>{if(e.persisted)$("nm").value=""});   // same for back/forward cache
 
 // ================= LEVEL BUTTONS =================
 Object.keys(LEVELS).forEach(k=>{const b=document.createElement("button");b.textContent=LEVELS[k];b.dataset.k=k;
@@ -658,11 +695,11 @@ $("play").onclick=()=>{
   if(lastIn==="pad"){$("smsg").textContent="";openOSK(true);return}
   $("smsg").textContent="TYPE YOUR NAME FIRST! (OR CLICK ⌨ FOR THE POP-UP KEYBOARD)";$("nm").focus();return;
  }
- try{if($("nm").value.trim())localStorage.setItem(NKEY,$("nm").value.trim())}catch(e){}
  eggStart(name);
  $("smsg").textContent="";jingle([523,659,784]);start();   // start sound
 };
-$("again").onclick=()=>{eggStop();show("start")};
+$("again").onclick=()=>{eggStop();show("start")};   // keep name: the box still holds it
+$("newname").onclick=()=>{eggStop();$("nm").value="";$("smsg").textContent="";show("start")};
 $("kb").onclick=()=>openOSK(false);
 $("gmsg").onclick=()=>skipWait();   // tap the message to skip the pause after an answer
 
@@ -761,6 +798,7 @@ function buildReview(){
 async function finish(out){
  show("end");$("final").textContent=score;
  $("endh").textContent=out?"OUT OF LIVES!":"GAME OVER";
+ $("keepq").textContent="PLAYING AS "+name+" - KEEP THIS NAME?";
  $("stats").textContent="CORRECT "+right+" OF "+idx+"  ·  BEST STREAK "+bestStreak;
  jingle(out?[392,330,262,196]:[523,659,784,1047]);   // game-over sound
  eggStop();buildReview();
@@ -800,6 +838,7 @@ function loadBoard(){
 // ---------- start-up (keep at the very bottom) ----------
 buildSettings();
 updateLegend();   // fill in the control hints on every screen
+focusMain("start");
 startPoll();addEventListener("gamepadconnected",startPoll);
 render(localScores(),"LOADING...");
 (async()=>{try{db=await claude.use("db")}catch(e){db=null}loadBoard()})();
