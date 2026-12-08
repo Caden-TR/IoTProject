@@ -88,5 +88,9 @@ color-scheme:light;
 :root[data-theme="contrast"]{
 --bg:#000;--bgi:none;--panel:#000;--ink:#fff;--a:#fff;--b:#ffff00;--c:#ffff00;--good:#00ff00;--bad:#ff4040;--btn:#000;--input:#000;--onb:#000;--onc:#000;--ong:#000;--glow:none;--tsh:none;--bw:5px}
 
+/* ---------- Keep / new name buttons ---------- */
+.go.alt{background:var(--btn);color:var(--ink);border-color:var(--a);margin-top:10px;font-size:1em}
+.go.alt:hover:not(:disabled),.go.alt:focus-visible{background:var(--b);color:var(--onb)}
+
 /* Easter egg look (name V) - keep this LAST so it overrides any theme */
 :root[data-egg]{--a:#fcee0a;--b:#00f0ff;--c:#ff003c;--glow:0 0 22px rgba(252,238,10,.5);--tsh:3px 3px 0 #ff003c}
