@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CyberQuiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+
+  <div class="logo" aria-hidden="true">🕹️</div>
+  <h1>CYBERQUIZ</h1>
+  <p class="sub">TEST YOUR CYBER SKILLS!</p>
+
+  <!-- ============ START SCREEN ============ -->
+  <section id="start" class="box">
+    <h2>NEW GAME</h2>
+
+    <label for="nm">PLAYER NAME</label>
+    <div class="nmrow">
+      <input id="nm" type="text" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="YOUR NAME">
+      <button id="kb" class="kbbtn" type="button" title="Pop-up keyboard" aria-label="Open pop-up keyboard">⌨</button>
+    </div>
+
+    <label>CHOOSE YOUR LEVEL</label>
+    <div id="ages" class="ages"></div>
+
+    <button id="play" class="go" type="button">▶ PLAY</button>
+    <div id="smsg" class="msg" role="status" aria-live="polite"></div>
+    <p class="legend note"></p>
+  </section>
+
+  <!-- ============ GAME SCREEN ============ -->
+  <section id="game" class="box hide">
+    <div class="hud">
+      <span id="qn">Q 1/10</span>
+      <span id="sc">SCORE 0</span>
+      <span id="lv"></span>
+      <span id="tm">TIME 15</span>
+    </div>
+    <div class="bar"><i id="fill"></i></div>
+    <div class="tools">
+      <span id="combo" class="combo" aria-live="polite"></span>
+      <button id="fifty" class="ll" type="button" title="Remove two wrong answers (once per game)">✂ 50/50</button>
+    </div>
+    <p id="q" class="q"></p>
+    <div id="ans" class="ans"></div>
+    <div id="gmsg" class="msg" role="status" aria-live="polite"></div>
+    <button id="quit" class="go alt" type="button">✖ BACK TO MENU</button>
+    <p class="legend note"></p>
+  </section>
+
+  <!-- ============ RESULTS SCREEN ============ -->
+  <section id="end" class="box hide">
+    <h2 id="endh">GAME OVER</h2>
+    <div id="final" class="big">0</div>
+    <div id="rank" class="rank"></div>
+    <div id="pb" class="pb"></div>
+    <div id="stats" class="stats"></div>
+    <div id="emsg" class="msg" role="status" aria-live="polite"></div>
+
+    <div id="review"></div>
+
+    <h2 style="margin-top:22px">🏆 LEADERBOARD</h2>
+    <table>
+      <thead><tr><th>#</th><th>NAME</th><th>AGE</th><th>SCORE</th></tr></thead>
+      <tbody id="lb"></tbody>
+    </table>
+    <p id="lbnote" class="note"></p>
+
+    <p id="keepq" class="msg"></p>
+    <button id="again" class="go" type="button">▶ KEEP NAME &amp; PLAY AGAIN</button>
+    <button id="newname" class="go alt" type="button">NEW NAME</button>
+    <p class="legend note"></p>
+  </section>
+
+</main>
+
+<script src="questions.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
